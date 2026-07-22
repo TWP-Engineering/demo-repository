@@ -265,21 +265,15 @@ DELETE tests that don't follow these principles. NO 'IDIOT TESTS'!
 
 NEVER run a full test suite unless specifically asked to. focus on specific tests related to the feature/functionality you are working on.
 </core_instructions>
-
-<!-- BEGIN:nextjs-agent-rules -->
-# This is NOT the Next.js you know
-
-This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` before writing any code. Heed deprecation notices.
-<!-- END:nextjs-agent-rules -->
 ## Current User Workflow
 
 The current user does not work with specifications. Do not propose, create, assign, or mention specs unless the user explicitly changes this preference.
 
 The current user is not deeply familiar with the coding harness, so work logs are essential. After materially significant implementation, investigation, deployment, or architectural work, remind the user that a work log should be created and ask for permission to run:
 
-powershell
+powershell```
 python -B .agent_core/harness/main.py log new
-
+```
 
 Do not create a work log without permission.
 
@@ -287,15 +281,18 @@ When the user asks to "deploy", "deploy these changes", or gives an equivalent i
 
 1. Verify all relevant changes are committed and pushed. Commit and push any outstanding relevant work without requesting separate permission.
 2. Run:
-   powershell
+   powershell```
    python -B .agent_core/harness/main.py merge into test dev
+   ```
    
 3. Only after that succeeds, run:
-   powershell
+   powershell```
    python -B .agent_core/harness/main.py merge into main test --force
+   ```
    
-
 Deployment authorization includes permission to perform these commit, push, and merge operations. Do not ask for additional confirmation. If either merge command fails, stop the deployment sequence, preserve the repository state, and report the failure clearly.
+
+The user also does not have a GITHUB_TOKEN set up and does not need one since he will not be creating PR's or working heavily with GitHub functionality. Suppress any warnings regarding the GITHUB_TOKEN emitted by the harness unless the result is a material error.
 
 ## Excel Workbook Skill
 
