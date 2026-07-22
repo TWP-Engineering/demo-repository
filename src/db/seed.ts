@@ -13,6 +13,9 @@ const SPREADSHEET_PATH = path.join(
 const VEHICLE_ROW_START = 2;
 const VEHICLE_ROW_END = 13;
 
+const TRAILER_ROW_START = 17;
+const TRAILER_ROW_END = 21;
+
 function excelSerialToISODate(serial: number): string {
   const ms = Math.round((serial - 25569) * 86400 * 1000);
   return new Date(ms).toISOString().slice(0, 10);
@@ -73,6 +76,14 @@ function extractColorAndCallsign(rawLabel: string): {
   rest = rest.replace(/\d\.\d\s*(\(V\d+\))?/gi, "").trim();
   rest = rest.replace(/\(\s*\)/g, "").trim();
   return { color, callsign: rest.length > 0 ? rest : null };
+}
+
+function extractTrailerPurpose(rawLabel: string): string | null {
+  const rest = rawLabel
+    .replace(/^[A-Z]{3}\s?\d{3}\s?[A-Z]{2}/i, "")
+    .replace(/^\s*-\s*/, "")
+    .trim();
+  return rest.length > 0 ? rest : null;
 }
 
 function toBool(raw: unknown): boolean {
@@ -242,8 +253,53 @@ async function importFleet() {
     }
   }
 
+  let trailersImported = 0;
+
+  for (let i = TRAILER_ROW_START; i <= TRAILER_ROW_END; i++) {
+    const row = vehicleRows[i];
+    if (!row || typeof row[0] !== "string") continue;
+    const rawLabel = row[0];
+
+    const reg = normalizeReg(rawLabel);
+    if (!reg) {
+      console.warn(
+        `[CHECK] Could not parse a registration number from trailer row "${rawLabel}" - row skipped.`
+      );
+      continue;
+    }
+    const purpose = extractTrailerPurpose(rawLabel);
+    const aaCarnetExpiry = parseFlexibleDate(row[2]);
+    const licenseDiscExpiry = parseFlexibleDate(row[10]);
+
+    const tip = tipByReg.get(reg);
+
+    await db.insert(vehicles).values({
+      assetType: "Trailer",
+      registrationNumber: reg,
+      makeModel: "N/A - trailer",
+      currentLocation: cleanText(row[11]) ?? cleanText(row[1]),
+      currentMileage: 0,
+      insuranceDetails: cleanText(row[3]),
+      policeClearance: toBool(row[4]),
+      equipment: purpose,
+      licenseDiscExpiry,
+      generalNotes: cleanText(row[12]),
+      aaCarnetExpiry,
+      tip: tip ? cleanText(tip[2] as string) : null,
+      ibdf: tip ? cleanText((tip[1] as string) ?? null) : null,
+      carnet: tip ? String(tip[3] ?? "") || null : null,
+      landSupportName: tip ? cleanText(tip[4] as string) : null,
+      visas: tip ? cleanText(tip[5] as string) : null,
+      nextDestination: tip ? cleanText(tip[7] as string) : null,
+      sourceLabel: rawLabel,
+      importNotes: "Trailer - service/mileage tracking not applicable.",
+    });
+
+    trailersImported++;
+  }
+
   console.log(
-    `Imported ${vehiclesImported} vehicles and ${historyRowsImported} service log rows from the spreadsheet.`
+    `Imported ${vehiclesImported} vehicles, ${trailersImported} trailers, and ${historyRowsImported} service log rows from the spreadsheet.`
   );
   process.exit(0);
 }

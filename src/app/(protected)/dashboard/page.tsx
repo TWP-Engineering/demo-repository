@@ -1,5 +1,5 @@
 import { db } from "@/db";
-import { vehicles } from "@/db/schema";
+import { vehicles, vehicleDocuments } from "@/db/schema";
 import { desc } from "drizzle-orm";
 import {
   Card,
@@ -7,55 +7,9 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import { Badge } from "@/components/ui/badge";
-
-function daysUntil(dateStr: string | null): number | null {
-  if (!dateStr) return null;
-  const diffMs = new Date(dateStr).getTime() - Date.now();
-  return Math.ceil(diffMs / (1000 * 60 * 60 * 24));
-}
-
-function ServiceStatusBadge({
-  currentMileage,
-  nextServiceDueMileage,
-}: {
-  currentMileage: number;
-  nextServiceDueMileage: number | null;
-}) {
-  if (nextServiceDueMileage == null) {
-    return <Badge variant="secondary">No service data</Badge>;
-  }
-  const remaining = nextServiceDueMileage - currentMileage;
-  if (remaining <= 0) {
-    return <Badge variant="destructive">Overdue</Badge>;
-  }
-  if (remaining <= 2000) {
-    return <Badge className="bg-amber-500 text-black">Due soon</Badge>;
-  }
-  return <Badge className="bg-emerald-600 text-white">OK</Badge>;
-}
-
-function LicenseDiscBadge({ expiry }: { expiry: string | null }) {
-  const days = daysUntil(expiry);
-  if (days == null) {
-    return <Badge variant="secondary">Unknown</Badge>;
-  }
-  if (days < 0) {
-    return <Badge variant="destructive">Expired</Badge>;
-  }
-  if (days <= 30) {
-    return <Badge className="bg-amber-500 text-black">{days}d left</Badge>;
-  }
-  return <Badge className="bg-emerald-600 text-white">Valid</Badge>;
-}
+import { daysUntil } from "@/components/fleet-badges";
+import { VehiclesTable } from "@/components/vehicles-table";
+import { TrailersTable } from "@/components/trailers-table";
 
 export default async function DashboardPage() {
   const fleet = await db
@@ -63,7 +17,18 @@ export default async function DashboardPage() {
     .from(vehicles)
     .orderBy(desc(vehicles.updatedAt));
 
-  const overdueCount = fleet.filter(
+  const documents = await db.select().from(vehicleDocuments);
+  const documentsByVehicle = new Map<number, (typeof documents)[number][]>();
+  for (const doc of documents) {
+    const list = documentsByVehicle.get(doc.vehicleId) ?? [];
+    list.push(doc);
+    documentsByVehicle.set(doc.vehicleId, list);
+  }
+
+  const fleetVehicles = fleet.filter((v) => v.assetType === "Vehicle");
+  const trailers = fleet.filter((v) => v.assetType === "Trailer");
+
+  const overdueCount = fleetVehicles.filter(
     (v) =>
       v.nextServiceDueMileage != null &&
       v.nextServiceDueMileage - v.currentMileage <= 0
@@ -86,7 +51,7 @@ export default async function DashboardPage() {
           </p>
         </div>
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
           <Card>
             <CardHeader className="pb-2">
               <CardTitle className="text-muted-foreground text-sm font-medium">
@@ -94,7 +59,19 @@ export default async function DashboardPage() {
               </CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="text-3xl font-semibold">{fleet.length}</div>
+              <div className="text-3xl font-semibold">
+                {fleetVehicles.length}
+              </div>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-muted-foreground text-sm font-medium">
+                Total Trailers
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="text-3xl font-semibold">{trailers.length}</div>
             </CardContent>
           </Card>
           <Card>
@@ -128,49 +105,19 @@ export default async function DashboardPage() {
             <CardTitle>Vehicles</CardTitle>
           </CardHeader>
           <CardContent>
-            {fleet.length === 0 ? (
-              <p className="text-muted-foreground py-8 text-center text-sm">
-                No vehicles yet. Add one to get started.
-              </p>
-            ) : (
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Callsign</TableHead>
-                    <TableHead>Registration</TableHead>
-                    <TableHead>Make / Model</TableHead>
-                    <TableHead>Location</TableHead>
-                    <TableHead className="text-right">Mileage</TableHead>
-                    <TableHead>Service</TableHead>
-                    <TableHead>License Disc</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {fleet.map((v) => (
-                    <TableRow key={v.id}>
-                      <TableCell className="font-medium">
-                        {v.callsign ?? "—"}
-                      </TableCell>
-                      <TableCell>{v.registrationNumber}</TableCell>
-                      <TableCell>{v.makeModel}</TableCell>
-                      <TableCell>{v.currentLocation ?? "—"}</TableCell>
-                      <TableCell className="text-right">
-                        {v.currentMileage.toLocaleString()} km
-                      </TableCell>
-                      <TableCell>
-                        <ServiceStatusBadge
-                          currentMileage={v.currentMileage}
-                          nextServiceDueMileage={v.nextServiceDueMileage}
-                        />
-                      </TableCell>
-                      <TableCell>
-                        <LicenseDiscBadge expiry={v.licenseDiscExpiry} />
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            )}
+            <VehiclesTable
+              vehicles={fleetVehicles}
+              documentsByVehicle={documentsByVehicle}
+            />
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Trailers</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <TrailersTable trailers={trailers} />
           </CardContent>
         </Card>
       </div>

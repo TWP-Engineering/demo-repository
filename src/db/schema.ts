@@ -1,9 +1,17 @@
-import { pgTable, serial, varchar, integer, timestamp, date, text, boolean, pgEnum } from "drizzle-orm/pg-core";
+import { pgTable, serial, varchar, integer, timestamp, date, text, boolean, pgEnum, uniqueIndex } from "drizzle-orm/pg-core";
 import { relations } from "drizzle-orm";
 
 // Enums for standardized fields
 export const mileageSourceEnum = pgEnum('mileage_source', ['App Checklist', 'Manual Override', 'Service Invoice']);
 export const assetTypeEnum = pgEnum('asset_type', ['Vehicle', 'Trailer']);
+export const documentTypeEnum = pgEnum('document_type', [
+  'Registration Book',
+  'Police Clearance',
+  'Authorisation Letter',
+  'License Disc',
+  'TIP',
+  'IBDF',
+]);
 
 // 1. Vehicles Table
 export const vehicles = pgTable('vehicles', {
@@ -83,10 +91,30 @@ export const serviceLogs = pgTable('service_logs', {
   createdAt: timestamp('created_at').defaultNow().notNull(),
 });
 
+// 4. Vehicle Documents Table (One current file per document type per vehicle)
+export const vehicleDocuments = pgTable('vehicle_documents', {
+  id: serial('id').primaryKey(),
+  vehicleId: integer('vehicle_id').references(() => vehicles.id, { onDelete: 'cascade' }).notNull(),
+  documentType: documentTypeEnum('document_type').notNull(),
+  fileKey: text('file_key').notNull(),
+  fileName: text('file_name').notNull(),
+  uploadedAt: timestamp('uploaded_at').defaultNow().notNull(),
+}, (table) => [
+  uniqueIndex('vehicle_documents_vehicle_id_document_type_idx').on(table.vehicleId, table.documentType),
+]);
+
 // Relations Setup (For easy querying in Drizzle)
 export const vehiclesRelations = relations(vehicles, ({ many }) => ({
   mileageHistory: many(mileageHistory),
   serviceLogs: many(serviceLogs),
+  documents: many(vehicleDocuments),
+}));
+
+export const vehicleDocumentsRelations = relations(vehicleDocuments, ({ one }) => ({
+  vehicle: one(vehicles, {
+    fields: [vehicleDocuments.vehicleId],
+    references: [vehicles.id],
+  }),
 }));
 
 export const mileageHistoryRelations = relations(mileageHistory, ({ one }) => ({
