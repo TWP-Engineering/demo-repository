@@ -42,7 +42,20 @@ export const vehicles = pgTable('vehicles', {
   assignedDriverId: integer('assigned_driver_id'),
   visas: text('visas'),
   nextDestination: varchar('next_destination', { length: 100 }),
-  
+  landSupportName: varchar('land_support_name', { length: 100 }),
+
+  // Field Checklist Items (from vehicle service log)
+  sourceLabel: text('source_label'),
+  masterKeyTag: text('master_key_tag'),
+  spareKeys: text('spare_keys'),
+  twoWayRadio: text('two_way_radio'),
+  tractionRope: boolean('traction_rope').default(false),
+  longRangeFuelTank: boolean('long_range_fuel_tank').default(false),
+  tyresReplacedNote: text('tyres_replaced_note'),
+  insuranceProvider: text('insurance_provider'),
+  checklistNotes: text('checklist_notes'),
+  importNotes: text('import_notes'),
+
   // Timestamps
   createdAt: timestamp('created_at').defaultNow().notNull(),
   updatedAt: timestamp('updated_at').defaultNow().notNull(),
@@ -64,6 +77,7 @@ export const serviceLogs = pgTable('service_logs', {
   serviceDate: date('service_date').notNull(),
   mileageAtService: integer('mileage_at_service'),
   description: text('description'),
+  notes: text('notes'),
   invoiceUrl: text('invoice_url'),
   
   createdAt: timestamp('created_at').defaultNow().notNull(),

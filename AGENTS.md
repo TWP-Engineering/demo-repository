@@ -271,3 +271,182 @@ NEVER run a full test suite unless specifically asked to. focus on specific test
 
 This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` before writing any code. Heed deprecation notices.
 <!-- END:nextjs-agent-rules -->
+## Current User Workflow
+
+The current user does not work with specifications. Do not propose, create, assign, or mention specs unless the user explicitly changes this preference.
+
+The current user is not deeply familiar with the coding harness, so work logs are essential. After materially significant implementation, investigation, deployment, or architectural work, remind the user that a work log should be created and ask for permission to run:
+
+powershell
+python -B .agent_core/harness/main.py log new
+
+
+Do not create a work log without permission.
+
+When the user asks to "deploy", "deploy these changes", or gives an equivalent instruction:
+
+1. Verify all relevant changes are committed and pushed. Commit and push any outstanding relevant work without requesting separate permission.
+2. Run:
+   powershell
+   python -B .agent_core/harness/main.py merge into test dev
+   
+3. Only after that succeeds, run:
+   powershell
+   python -B .agent_core/harness/main.py merge into main test --force
+   
+
+Deployment authorization includes permission to perform these commit, push, and merge operations. Do not ask for additional confirmation. If either merge command fails, stop the deployment sequence, preserve the repository state, and report the failure clearly.
+
+## Excel Workbook Skill
+
+Use this workflow whenever creating, editing, or analyzing .xlsx files.
+
+### Core Requirements
+
+- Deliver workbooks with no known formula errors, including #REF!, #DIV/0!, #VALUE!, #N/A, and #NAME?.
+- Preserve the formatting, structure, formulas, naming, and conventions of existing templates.
+- Existing workbook conventions override all default formatting guidance below.
+- Never impose standardized formatting on an established workbook.
+- Use Excel formulas for derived values instead of calculating results in Python and hardcoding them.
+- Full workbook recalculation must only be performed when the user explicitly requests it.
+- If recalculation was not requested, perform static formula checks but do not claim that calculated values or cached results were verified.
+
+### Python Invocation
+
+The user works in Windows PowerShell. Run ad hoc spreadsheet Python through python -B -c. The -B flag is mandatory because it prevents Python from creating .pyc and __pycache__ files throughout the project.
+
+Use a PowerShell here-string for multiline Python:
+
+powershell
+python -B -c @'
+import pandas as pd
+from openpyxl import load_workbook
+
+workbook = load_workbook("model.xlsx")
+print(workbook.sheetnames)
+'@
+
+
+For short operations:
+
+powershell
+python -B -c "from openpyxl import load_workbook; workbook = load_workbook('model.xlsx'); print(workbook.sheetnames)"
+
+
+Do not use python -c without -B. Avoid temporary Python scripts when the operation can be expressed clearly through python -B -c.
+
+### Tool Selection
+
+- Use pandas for data analysis, bulk transformations, and straightforward tabular exports.
+- Use openpyxl for formulas, formatting, cell comments, workbook structure, and precise Excel editing.
+- Use xlwings for recalculation through Microsoft Excel when recalculation is explicitly requested.
+- Prefer Microsoft Excel automation over LibreOffice on Windows because Excel is the authoritative calculation engine for .xlsx workbooks.
+- If recalculation is requested but Microsoft Excel or xlwings is unavailable, report the limitation. Do not silently substitute another calculation engine.
+- Use read_only=True or write_only=True where appropriate for large workbooks.
+- Use data_only=True only to read cached formula results. Never save a workbook loaded with data_only=True, because doing so can replace formulas with values.
+
+### Formula Construction
+
+- Put assumptions such as growth rates, margins, and multiples in dedicated assumption cells.
+- Reference assumption cells instead of embedding constants in formulas.
+- Prefer =B5*(1+$B$6) over =B5*1.05.
+- Use formulas for totals, averages, percentages, ratios, differences, and all other derived values.
+- Confirm every cell reference, range boundary, row offset, column mapping, and cross-sheet reference.
+- Use the correct cross-sheet syntax, such as ='Revenue Build'!B12.
+- Check formula consistency across projection periods.
+- Test representative formulas before filling them across large ranges.
+- Test zero, negative, null, and unusually large values.
+- Prevent unintended circular references and division by zero.
+
+### Financial Model Formatting
+
+Unless the existing template or user specifies otherwise:
+
+- Blue text (RGB 0,0,255): hardcoded inputs and scenario values.
+- Black text (RGB 0,0,0): formulas and calculations.
+- Green text (RGB 0,128,0): links to other worksheets in the same workbook.
+- Red text (RGB 255,0,0): external workbook links.
+- Yellow fill (RGB 255,255,0): assumptions or cells requiring attention.
+- Years: text values such as 2024, never thousands-formatted.
+- Currency: $#,##0, with units stated in headers, such as Revenue ($mm).
+- Zeros: display as -, including currency and percentage formats.
+- Percentages: 0.0%.
+- Valuation multiples: 0.0x.
+- Negative numbers: parentheses rather than minus signs.
+
+### Hardcode Documentation
+
+Document material hardcoded inputs with cell comments or adjacent source cells at the end of the relevant table.
+
+Use this format:
+
+Source: [System/Document], [Date], [Specific Reference], [URL if applicable]
+
+Examples:
+
+- Source: Company 10-K, FY2024, Page 45, Revenue Note, [SEC EDGAR URL]
+- Source: Company 10-Q, Q2 2025, Exhibit 99.1, [URL]
+- Source: Bloomberg Terminal, 8/15/2025, AAPL US Equity
+- Source: FactSet, 8/20/2025, Consensus Estimates Screen
+
+### Required Editing Workflow
+
+1. Inspect every relevant worksheet, existing style, named range, formula pattern, and dependency.
+2. Confirm row and column mappings before making bulk changes.
+3. Use pandas or openpyxl to make the smallest necessary changes.
+4. Preserve existing formulas, formatting, comments, dimensions, hidden states, and workbook structure.
+5. Save the workbook to the requested output path.
+6. Perform static checks for invalid references, malformed formulas, inconsistent ranges, and known Excel error strings.
+7. Recalculate only when explicitly requested.
+8. Verify representative formulas and formatting before delivery.
+
+### Recalculation When Explicitly Requested
+
+Recalculation requires Microsoft Excel and xlwings. Close the workbook in Excel before running automation.
+
+powershell
+python -B -c @'
+from pathlib import Path
+
+import xlwings as xw
+
+path = Path("model.xlsx").resolve()
+app = xw.App(visible=False, add_book=False)
+app.display_alerts = False
+app.screen_updating = False
+book = None
+
+try:
+    book = app.books.open(str(path), update_links=False, read_only=False)
+    app.api.CalculateFullRebuild()
+    book.save()
+finally:
+    if book is not None:
+        book.close()
+    app.quit()
+'@
+
+
+After recalculation:
+
+- Load the recalculated workbook separately with openpyxl using data_only=True.
+- Scan every worksheet and cell for #REF!, #DIV/0!, #VALUE!, #N/A, and #NAME?.
+- Load another copy without data_only=True when formulas themselves must be inspected.
+- Fix every detected error and repeat recalculation until none remain.
+- Do not report successful recalculation unless Excel completed, saved the workbook, and the error scan passed.
+
+### Verification Checklist
+
+- Verify two or three representative formulas manually before applying formulas broadly.
+- Remember that Excel rows and columns are one-indexed.
+- Confirm far-right columns and repeated labels rather than accepting the first match.
+- Check null values with pd.notna() before writing them.
+- Confirm denominators cannot unexpectedly become zero.
+- Verify that all referenced cells and worksheets exist.
+- Confirm formulas remain formulas after saving.
+- Check that external links were neither introduced nor updated unintentionally.
+- Confirm that formatting and workbook structure still match the original template.
+
+### Implementation Style
+
+Keep spreadsheet-processing code concise and focused. Avoid unnecessary abstractions, verbose variable names, redundant operations, temporary scripts, and print statements. Add workbook comments where formulas are complex, assumptions are important, or hardcoded values require source documentation.
