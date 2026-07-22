@@ -39,3 +39,15 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Agent Core worktree symlinks
+.claude
+.claude/
+
+# Agent Core state
+!.agent_core/
+!.agent_core/**
+.agent_core/tmp/
+.agent_core/tmp/**
+.cache/pycache/
+.cache/pycache/**

@@ -1,0 +1,56 @@
+[project]
+name = "operations_dashboard"
+description = """
+Add your project description here.
+"""
+
+# Files to include in onboard output
+# [[files]]
+# path = "README.md"
+# description = "Project overview and setup instructions"
+
+# Directories whose tree structure is included in onboard output
+# [[tree_dirs]]
+# path = "src"
+# description = "Source code"
+
+# Commands whose output is included in onboard output
+# [[runnables]]
+# name = "Generated project context"
+# command = "python -m your_tool --print-context"
+# description = "Generated project context"
+# timeout_seconds = 60
+
+[worktree]
+# Project-root relative paths to symlink from the main checkout into spec worktrees.
+# Every listed path is automatically added to .gitignore and must be safe to keep untracked.
+# Typical examples are .env, .claude, .venv, node_modules, or deps. Use care with manifests and lock files such as pyproject.toml, package.json, or bun.lock; list them only when the project deliberately treats them as local-only.
+symlink_paths = [".claude"]
+
+[harness]
+update_interval_days = 3
+
+last_updated_at = "2026-07-22T08:37:06Z"
+[branches]
+dev = "dev"
+main = "main"
+test = "test"
+# [branches.noswitch_branches]
+# company_xyz = "main"
+
+# Files to include in onboard output
+# [[files]]
+# path = "README.md"
+# description = "Project overview and setup instructions"
+
+# Directories whose tree structure is included in onboard output
+# [[tree_dirs]]
+# path = "src"
+# description = "Source code"
+
+# Commands whose output is included in onboard output
+# [[runnables]]
+# name = "Generated project context"
+# command = "python -m your_tool --print-context"
+# description = "Generated project context"
+# timeout_seconds = 60
