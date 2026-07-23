@@ -1,8 +1,13 @@
 "use client";
 
+import { useState } from "react";
+import { GripVertical } from "lucide-react";
 import type { InferSelectModel } from "drizzle-orm";
-import type { vehicles, vehicleDocuments } from "@/db/schema";
+import type { vehicles, vehicleDocuments, serviceLogs } from "@/db/schema";
+import { cn } from "@/lib/utils";
+import { useColumnOrder } from "@/hooks/use-column-order";
 import { VehicleDocumentsDialog } from "@/components/vehicle-documents-dialog";
+import { ServiceHistoryDialog } from "@/components/service-history-dialog";
 import {
   Table,
   TableBody,
@@ -26,6 +31,89 @@ import {
 
 type Vehicle = InferSelectModel<typeof vehicles>;
 type VehicleDocument = InferSelectModel<typeof vehicleDocuments>;
+type ServiceLog = InferSelectModel<typeof serviceLogs>;
+
+type ColumnKey =
+  | "callsign"
+  | "registration"
+  | "documents"
+  | "serviceHistory"
+  | "mileage"
+  | "service"
+  | "tyres"
+  | "driver"
+  | "licenseDisc"
+  | "location"
+  | "notes";
+
+const COLUMN_LABELS: Record<ColumnKey, string> = {
+  callsign: "Callsign",
+  registration: "Registration",
+  documents: "Documents",
+  serviceHistory: "Service History",
+  mileage: "Mileage",
+  service: "Next Service",
+  tyres: "Tyres",
+  driver: "Latest Driver",
+  licenseDisc: "License Disc",
+  location: "Location",
+  notes: "Checklist Notes",
+};
+
+const RIGHT_ALIGNED_COLUMNS = new Set<ColumnKey>(["mileage"]);
+
+const DEFAULT_COLUMN_ORDER = Object.keys(COLUMN_LABELS) as ColumnKey[];
+
+const COLUMN_ORDER_STORAGE_KEY = "vehicles-table-column-order";
+
+function renderCell(
+  key: ColumnKey,
+  vehicle: Vehicle,
+  documentsByVehicle: Map<number, VehicleDocument[]>,
+  serviceLogsByVehicle: Map<number, ServiceLog[]>
+) {
+  switch (key) {
+    case "callsign":
+      return vehicle.callsign ?? "—";
+    case "registration":
+      return <VehicleDetailsDialog vehicle={vehicle} />;
+    case "documents":
+      return (
+        <VehicleDocumentsDialog
+          vehicleId={vehicle.id}
+          registrationNumber={vehicle.registrationNumber}
+          documents={documentsByVehicle.get(vehicle.id) ?? []}
+        />
+      );
+    case "serviceHistory":
+      return (
+        <ServiceHistoryDialog
+          vehicleId={vehicle.id}
+          registrationNumber={vehicle.registrationNumber}
+          serviceLogs={serviceLogsByVehicle.get(vehicle.id) ?? []}
+        />
+      );
+    case "mileage":
+      return `${vehicle.currentMileage.toLocaleString()} km`;
+    case "service":
+      return (
+        <ServiceStatusBadge
+          currentMileage={vehicle.currentMileage}
+          nextServiceDueMileage={vehicle.nextServiceDueMileage}
+        />
+      );
+    case "tyres":
+      return vehicle.tyresReplacedNote ?? "—";
+    case "driver":
+      return vehicle.landSupportName ?? "—";
+    case "licenseDisc":
+      return <DateExpiryBadge expiry={vehicle.licenseDiscExpiry} />;
+    case "location":
+      return vehicle.currentLocation ?? "—";
+    case "notes":
+      return vehicle.checklistNotes ?? "—";
+  }
+}
 
 function VehicleDetailsDialog({ vehicle }: { vehicle: Vehicle }) {
   return (
@@ -69,13 +157,62 @@ function VehicleDetailsDialog({ vehicle }: { vehicle: Vehicle }) {
   );
 }
 
+function SortableColumnHead({
+  columnKey,
+  draggingKey,
+  onDragStateChange,
+  onReorder,
+}: {
+  columnKey: ColumnKey;
+  draggingKey: ColumnKey | null;
+  onDragStateChange: (key: ColumnKey | null) => void;
+  onReorder: (from: ColumnKey, to: ColumnKey) => void;
+}) {
+  return (
+    <TableHead
+      draggable
+      onDragStart={(e) => {
+        e.dataTransfer.setData("text/plain", columnKey);
+        e.dataTransfer.effectAllowed = "move";
+        onDragStateChange(columnKey);
+      }}
+      onDragEnd={() => onDragStateChange(null)}
+      onDragOver={(e) => e.preventDefault()}
+      onDrop={(e) => {
+        e.preventDefault();
+        const from = e.dataTransfer.getData("text/plain") as ColumnKey;
+        onReorder(from, columnKey);
+        onDragStateChange(null);
+      }}
+      className={cn(
+        "cursor-grab select-none active:cursor-grabbing",
+        RIGHT_ALIGNED_COLUMNS.has(columnKey) && "text-right",
+        draggingKey === columnKey && "opacity-40"
+      )}
+    >
+      <span className="inline-flex items-center gap-1">
+        <GripVertical className="text-muted-foreground size-3.5 shrink-0" />
+        {COLUMN_LABELS[columnKey]}
+      </span>
+    </TableHead>
+  );
+}
+
 export function VehiclesTable({
   vehicles,
   documentsByVehicle,
+  serviceLogsByVehicle,
 }: {
   vehicles: Vehicle[];
   documentsByVehicle: Map<number, VehicleDocument[]>;
+  serviceLogsByVehicle: Map<number, ServiceLog[]>;
 }) {
+  const { order, moveColumn } = useColumnOrder(
+    COLUMN_ORDER_STORAGE_KEY,
+    DEFAULT_COLUMN_ORDER
+  );
+  const [draggingKey, setDraggingKey] = useState<ColumnKey | null>(null);
+
   if (vehicles.length === 0) {
     return (
       <p className="text-muted-foreground py-8 text-center text-sm">
@@ -89,50 +226,31 @@ export function VehiclesTable({
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead>Callsign</TableHead>
-            <TableHead>Registration</TableHead>
-            <TableHead>Documents</TableHead>
-            <TableHead className="text-right">Mileage</TableHead>
-            <TableHead>Service</TableHead>
-            <TableHead>Tyres</TableHead>
-            <TableHead>Latest Driver</TableHead>
-            <TableHead>License Disc</TableHead>
-            <TableHead>Location</TableHead>
-            <TableHead>Checklist Notes</TableHead>
+            {order.map((columnKey) => (
+              <SortableColumnHead
+                key={columnKey}
+                columnKey={columnKey}
+                draggingKey={draggingKey}
+                onDragStateChange={setDraggingKey}
+                onReorder={moveColumn}
+              />
+            ))}
           </TableRow>
         </TableHeader>
         <TableBody>
           {vehicles.map((v) => (
             <TableRow key={v.id}>
-              <TableCell className="font-medium">
-                {v.callsign ?? "—"}
-              </TableCell>
-              <TableCell>
-                <VehicleDetailsDialog vehicle={v} />
-              </TableCell>
-              <TableCell>
-                <VehicleDocumentsDialog
-                  vehicleId={v.id}
-                  registrationNumber={v.registrationNumber}
-                  documents={documentsByVehicle.get(v.id) ?? []}
-                />
-              </TableCell>
-              <TableCell className="text-right">
-                {v.currentMileage.toLocaleString()} km
-              </TableCell>
-              <TableCell>
-                <ServiceStatusBadge
-                  currentMileage={v.currentMileage}
-                  nextServiceDueMileage={v.nextServiceDueMileage}
-                />
-              </TableCell>
-              <TableCell>{v.tyresReplacedNote ?? "—"}</TableCell>
-              <TableCell>{v.landSupportName ?? "—"}</TableCell>
-              <TableCell>
-                <DateExpiryBadge expiry={v.licenseDiscExpiry} />
-              </TableCell>
-              <TableCell>{v.currentLocation ?? "—"}</TableCell>
-              <TableCell>{v.checklistNotes ?? "—"}</TableCell>
+              {order.map((columnKey) => (
+                <TableCell
+                  key={columnKey}
+                  className={cn(
+                    columnKey === "callsign" && "font-medium",
+                    RIGHT_ALIGNED_COLUMNS.has(columnKey) && "text-right"
+                  )}
+                >
+                  {renderCell(columnKey, v, documentsByVehicle, serviceLogsByVehicle)}
+                </TableCell>
+              ))}
             </TableRow>
           ))}
         </TableBody>

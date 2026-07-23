@@ -86,12 +86,31 @@ export const serviceLogs = pgTable('service_logs', {
   mileageAtService: integer('mileage_at_service'),
   description: text('description'),
   notes: text('notes'),
-  invoiceUrl: text('invoice_url'),
-  
+  fileKey: text('file_key'),
+  fileName: text('file_name'),
+
   createdAt: timestamp('created_at').defaultNow().notNull(),
 });
 
-// 4. Vehicle Documents Table (One current file per document type per vehicle)
+// 4. Expedition Checklists Table (Driver-submitted pre/post trip form)
+export const expeditionChecklists = pgTable('expedition_checklists', {
+  id: serial('id').primaryKey(),
+  vehicleId: integer('vehicle_id').references(() => vehicles.id, { onDelete: 'cascade' }).notNull(),
+  driverName: varchar('driver_name', { length: 100 }).notNull(),
+  expeditionName: varchar('expedition_name', { length: 200 }),
+
+  preExpeditionDate: date('pre_expedition_date'),
+  preMileage: integer('pre_mileage'),
+  preIbdfValidUntil: date('pre_ibdf_valid_until'),
+
+  postExpeditionDate: date('post_expedition_date').notNull(),
+  postMileage: integer('post_mileage').notNull(),
+  postIbdfValidUntil: date('post_ibdf_valid_until'),
+
+  submittedAt: timestamp('submitted_at').defaultNow().notNull(),
+});
+
+// 5. Vehicle Documents Table (One current file per document type per vehicle)
 export const vehicleDocuments = pgTable('vehicle_documents', {
   id: serial('id').primaryKey(),
   vehicleId: integer('vehicle_id').references(() => vehicles.id, { onDelete: 'cascade' }).notNull(),
@@ -108,6 +127,14 @@ export const vehiclesRelations = relations(vehicles, ({ many }) => ({
   mileageHistory: many(mileageHistory),
   serviceLogs: many(serviceLogs),
   documents: many(vehicleDocuments),
+  expeditionChecklists: many(expeditionChecklists),
+}));
+
+export const expeditionChecklistsRelations = relations(expeditionChecklists, ({ one }) => ({
+  vehicle: one(vehicles, {
+    fields: [expeditionChecklists.vehicleId],
+    references: [vehicles.id],
+  }),
 }));
 
 export const vehicleDocumentsRelations = relations(vehicleDocuments, ({ one }) => ({

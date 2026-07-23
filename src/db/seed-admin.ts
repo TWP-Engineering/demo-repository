@@ -1,15 +1,16 @@
+import { serverEnv } from "@/env/server";
 import { auth } from "@/lib/auth";
 import { db } from "@/db";
 import { user } from "@/db/auth-schema";
 import { eq } from "drizzle-orm";
 
 async function main() {
-  const email = process.env.ADMIN_EMAIL;
-  const password = process.env.ADMIN_PASSWORD;
+  const email = serverEnv.ADMIN_EMAIL;
+  const password = serverEnv.ADMIN_PASSWORD;
 
   if (!email || !password) {
     throw new Error(
-      "ADMIN_EMAIL and ADMIN_PASSWORD must be set (in .env.local for dev) to seed the admin user."
+      "ADMIN_EMAIL and ADMIN_PASSWORD must be set (in .env for dev) to seed the admin user."
     );
   }
 

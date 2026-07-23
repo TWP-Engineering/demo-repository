@@ -1,6 +1,6 @@
 import { db } from "@/db";
-import { vehicles, vehicleDocuments } from "@/db/schema";
-import { desc } from "drizzle-orm";
+import { vehicles, vehicleDocuments, serviceLogs } from "@/db/schema";
+import { asc, desc } from "drizzle-orm";
 import {
   Card,
   CardContent,
@@ -12,10 +12,7 @@ import { VehiclesTable } from "@/components/vehicles-table";
 import { TrailersTable } from "@/components/trailers-table";
 
 export default async function DashboardPage() {
-  const fleet = await db
-    .select()
-    .from(vehicles)
-    .orderBy(desc(vehicles.updatedAt));
+  const fleet = await db.select().from(vehicles).orderBy(asc(vehicles.id));
 
   const documents = await db.select().from(vehicleDocuments);
   const documentsByVehicle = new Map<number, (typeof documents)[number][]>();
@@ -23,6 +20,17 @@ export default async function DashboardPage() {
     const list = documentsByVehicle.get(doc.vehicleId) ?? [];
     list.push(doc);
     documentsByVehicle.set(doc.vehicleId, list);
+  }
+
+  const invoiceLogs = await db
+    .select()
+    .from(serviceLogs)
+    .orderBy(desc(serviceLogs.serviceDate), desc(serviceLogs.id));
+  const serviceLogsByVehicle = new Map<number, (typeof invoiceLogs)[number][]>();
+  for (const log of invoiceLogs) {
+    const list = serviceLogsByVehicle.get(log.vehicleId) ?? [];
+    list.push(log);
+    serviceLogsByVehicle.set(log.vehicleId, list);
   }
 
   const fleetVehicles = fleet.filter((v) => v.assetType === "Vehicle");
@@ -108,6 +116,7 @@ export default async function DashboardPage() {
             <VehiclesTable
               vehicles={fleetVehicles}
               documentsByVehicle={documentsByVehicle}
+              serviceLogsByVehicle={serviceLogsByVehicle}
             />
           </CardContent>
         </Card>

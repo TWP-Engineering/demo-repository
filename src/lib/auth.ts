@@ -1,6 +1,7 @@
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "@better-auth/drizzle-adapter";
 import { admin } from "better-auth/plugins";
+import { serverEnv } from "@/env/server";
 import { db } from "@/db";
 import * as schema from "@/db/full-schema";
 
@@ -14,6 +15,6 @@ export const auth = betterAuth({
     disableSignUp: true,
   },
   plugins: [admin()],
-  secret: process.env.BETTER_AUTH_SECRET,
-  baseURL: process.env.BETTER_AUTH_URL,
+  secret: serverEnv.BETTER_AUTH_SECRET,
+  baseURL: serverEnv.NEXT_PUBLIC_APP_URL,
 });
