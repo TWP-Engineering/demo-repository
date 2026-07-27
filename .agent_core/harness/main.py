@@ -1,4 +1,10 @@
 #!/usr/bin/env python3
+import sys
+
+for _stream in (sys.stdout, sys.stderr):
+    if hasattr(_stream, "reconfigure"):
+        _stream.reconfigure(encoding="utf-8")
+
 import deps
 
 deps.require_dependencies()
