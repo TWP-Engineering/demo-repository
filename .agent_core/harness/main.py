@@ -1,12 +1,5 @@
 #!/usr/bin/env python3
-import sys
-
-if sys.stdout.encoding is not None and sys.stdout.encoding.lower() != "utf-8":
-    sys.stdout.reconfigure(encoding="utf-8")
-if sys.stderr.encoding is not None and sys.stderr.encoding.lower() != "utf-8":
-    sys.stderr.reconfigure(encoding="utf-8")
-
-import deps  # noqa: E402
+import deps
 
 deps.require_dependencies()
 
