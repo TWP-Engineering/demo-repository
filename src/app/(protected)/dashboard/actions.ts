@@ -70,6 +70,62 @@ export async function uploadVehicleDocument(formData: FormData) {
   revalidatePath("/dashboard");
 }
 
+export async function updateLicenseDisc(formData: FormData) {
+  const session = await auth.api.getSession({ headers: await headers() });
+  if (!session) {
+    throw new Error("Not authenticated.");
+  }
+
+  const vehicleId = Number(formData.get("vehicleId"));
+  const expiryDate = formData.get("expiryDate");
+  const file = formData.get("file");
+
+  if (!Number.isInteger(vehicleId)) {
+    throw new Error("Invalid vehicle.");
+  }
+  if (typeof expiryDate !== "string" || !expiryDate) {
+    throw new Error("Enter the new expiry date.");
+  }
+  if (!(file instanceof File) || file.size === 0) {
+    throw new Error("No file provided.");
+  }
+
+  const documentType: (typeof documentTypeEnum.enumValues)[number] = "License Disc";
+  const ext = file.name.includes(".") ? file.name.split(".").pop() : null;
+  const fileKey = `vehicles/${vehicleId}/${slugify(documentType)}${ext ? `.${ext}` : ""}`;
+
+  const buffer = Buffer.from(await file.arrayBuffer());
+  await s3.send(
+    new PutObjectCommand({
+      Bucket: S3_BUCKET,
+      Key: fileKey,
+      Body: buffer,
+      ContentType: file.type || "application/octet-stream",
+    })
+  );
+
+  await db.transaction(async (tx) => {
+    await tx
+      .insert(vehicleDocuments)
+      .values({ vehicleId, documentType, fileKey, fileName: file.name })
+      .onConflictDoUpdate({
+        target: [vehicleDocuments.vehicleId, vehicleDocuments.documentType],
+        set: {
+          fileKey,
+          fileName: file.name,
+          uploadedAt: new Date(),
+        },
+      });
+
+    await tx
+      .update(vehicles)
+      .set({ licenseDiscExpiry: expiryDate, updatedAt: new Date() })
+      .where(eq(vehicles.id, vehicleId));
+  });
+
+  revalidatePath("/dashboard");
+}
+
 export async function uploadServiceInvoice(formData: FormData) {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) {

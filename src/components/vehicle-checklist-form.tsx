@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
   VEHICLE_CHECKLIST_SECTIONS,
-  TRAILER_FOLDER_SECTION,
+  TRAILER_SECTIONS,
   checklistItemFieldName,
   type ChecklistSectionDef,
 } from "@/lib/vehicle-checklist-items";
@@ -144,10 +144,12 @@ function ChecklistSection({
 
 export function VehicleChecklistForm({
   vehicles,
+  trailers,
   vehicleId: fixedVehicleId,
   onSubmitted,
 }: {
   vehicles?: VehicleOption[];
+  trailers?: VehicleOption[];
   vehicleId?: number;
   onSubmitted?: () => void;
 }) {
@@ -166,11 +168,12 @@ export function VehicleChecklistForm({
   const [date, setDate] = useState(todayIsoDate());
 
   const [towingTrailer, setTowingTrailer] = useState(false);
+  const [trailerId, setTrailerId] = useState("");
   const [itemStates, setItemStates] = useState<Record<string, ItemState>>(
     emptyItemStates(VEHICLE_CHECKLIST_SECTIONS)
   );
   const [trailerItemStates, setTrailerItemStates] = useState<Record<string, ItemState>>(
-    emptyItemStates([TRAILER_FOLDER_SECTION])
+    emptyItemStates(TRAILER_SECTIONS)
   );
   const [windshieldPhoto, setWindshieldPhoto] = useState<File | null>(null);
   const [damagesNotes, setDamagesNotes] = useState("");
@@ -186,8 +189,9 @@ export function VehicleChecklistForm({
     setChecklistType("Pre-Expedition");
     setDate(todayIsoDate());
     setTowingTrailer(false);
+    setTrailerId("");
     setItemStates(emptyItemStates(VEHICLE_CHECKLIST_SECTIONS));
-    setTrailerItemStates(emptyItemStates([TRAILER_FOLDER_SECTION]));
+    setTrailerItemStates(emptyItemStates(TRAILER_SECTIONS));
     setWindshieldPhoto(null);
     setDamagesNotes("");
   }
@@ -251,6 +255,7 @@ export function VehicleChecklistForm({
       formData.set(checklistItemFieldName("windshield_cracks", "photo"), windshieldPhoto);
     }
     if (towingTrailer) {
+      if (trailerId) formData.set("trailerId", trailerId);
       for (const [key, state] of Object.entries(trailerItemStates)) {
         if (state.checked) formData.set(checklistItemFieldName(key, "checked"), "on");
         formData.set(checklistItemFieldName(key, "comment"), state.comment);
@@ -431,16 +436,40 @@ export function VehicleChecklistForm({
       </div>
 
       {towingTrailer && (
-        <ChecklistSection
-          section={TRAILER_FOLDER_SECTION}
-          checklistType={checklistType}
-          itemStates={trailerItemStates}
-          onItemChange={(key, state) =>
-            setTrailerItemStates((prev) => ({ ...prev, [key]: state }))
-          }
-          windshieldPhoto={null}
-          onWindshieldPhotoChange={() => {}}
-        />
+        <>
+          {trailers && (
+            <Field label="Trailer registration">
+              <select
+                value={trailerId}
+                onChange={(e) => setTrailerId(e.target.value)}
+                className={selectClassName}
+              >
+                <option value="" disabled>
+                  Select a trailer
+                </option>
+                {trailers.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.registrationNumber}
+                    {t.callsign ? ` - ${t.callsign}` : ""}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          )}
+          {TRAILER_SECTIONS.map((section) => (
+            <ChecklistSection
+              key={section.key}
+              section={section}
+              checklistType={checklistType}
+              itemStates={trailerItemStates}
+              onItemChange={(key, state) =>
+                setTrailerItemStates((prev) => ({ ...prev, [key]: state }))
+              }
+              windshieldPhoto={null}
+              onWindshieldPhotoChange={() => {}}
+            />
+          ))}
+        </>
       )}
 
       <div className="space-y-2">

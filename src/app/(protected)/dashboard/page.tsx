@@ -1,6 +1,14 @@
+import Image from "next/image";
 import { db } from "@/db";
-import { vehicles, vehicleDocuments, serviceLogs } from "@/db/schema";
+import {
+  vehicles,
+  vehicleDocuments,
+  serviceLogs,
+  vehicleChecklists,
+  vehicleChecklistItems,
+} from "@/db/schema";
 import { asc, desc } from "drizzle-orm";
+import type { ChecklistWithItems } from "@/components/checklist-history-dialog";
 import {
   Card,
   CardContent,
@@ -33,6 +41,25 @@ export default async function DashboardPage() {
     serviceLogsByVehicle.set(log.vehicleId, list);
   }
 
+  const checklists = await db
+    .select()
+    .from(vehicleChecklists)
+    .orderBy(desc(vehicleChecklists.checklistDate), desc(vehicleChecklists.id));
+  const checklistItemRows = await db.select().from(vehicleChecklistItems);
+  const itemsByChecklistId = new Map<number, (typeof checklistItemRows)[number][]>();
+  for (const item of checklistItemRows) {
+    const list = itemsByChecklistId.get(item.checklistId) ?? [];
+    list.push(item);
+    itemsByChecklistId.set(item.checklistId, list);
+  }
+  const checklistsByVehicle = new Map<number, ChecklistWithItems[]>();
+  for (const checklist of checklists) {
+    const list = checklistsByVehicle.get(checklist.vehicleId) ?? [];
+    list.push({ ...checklist, items: itemsByChecklistId.get(checklist.id) ?? [] });
+    checklistsByVehicle.set(checklist.vehicleId, list);
+  }
+  const vehicleRegById = new Map(fleet.map((v) => [v.id, v.registrationNumber]));
+
   const fleetVehicles = fleet.filter((v) => v.assetType === "Vehicle");
   const trailers = fleet.filter((v) => v.assetType === "Trailer");
 
@@ -50,13 +77,22 @@ export default async function DashboardPage() {
   return (
     <div className="min-h-screen p-6 md:p-10">
       <div className="mx-auto max-w-6xl space-y-6">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">
-            Fleet Overview
-          </h1>
-          <p className="text-muted-foreground text-sm">
-            The Wilderness Project Logistics Dashboard
-          </p>
+        <div className="flex items-center gap-3">
+          <Image
+            src="/twp-fleet-overview-vehicle.png"
+            alt=""
+            width={110}
+            height={43}
+            className="shrink-0"
+          />
+          <div>
+            <h1 className="text-2xl font-semibold tracking-tight">
+              Fleet Overview
+            </h1>
+            <p className="text-muted-foreground text-sm">
+              The Wilderness Project Logistics Dashboard
+            </p>
+          </div>
         </div>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
@@ -115,8 +151,11 @@ export default async function DashboardPage() {
           <CardContent>
             <VehiclesTable
               vehicles={fleetVehicles}
+              trailers={trailers}
               documentsByVehicle={documentsByVehicle}
               serviceLogsByVehicle={serviceLogsByVehicle}
+              checklistsByVehicle={checklistsByVehicle}
+              vehicleRegById={vehicleRegById}
             />
           </CardContent>
         </Card>

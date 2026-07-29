@@ -9,6 +9,11 @@ import { useColumnOrder } from "@/hooks/use-column-order";
 import { VehicleDocumentsDialog } from "@/components/vehicle-documents-dialog";
 import { ServiceHistoryDialog } from "@/components/service-history-dialog";
 import { VehicleChecklistDialog } from "@/components/vehicle-checklist-dialog";
+import { LicenseDiscDialog } from "@/components/license-disc-dialog";
+import {
+  ChecklistHistoryDialog,
+  type ChecklistWithItems,
+} from "@/components/checklist-history-dialog";
 import {
   Table,
   TableBody,
@@ -25,11 +30,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import {
-  ServiceStatusBadge,
-  DateExpiryBadge,
-  BoolBadge,
-} from "@/components/fleet-badges";
+import { ServiceStatusBadge, BoolBadge } from "@/components/fleet-badges";
 
 type Vehicle = InferSelectModel<typeof vehicles>;
 type VehicleDocument = InferSelectModel<typeof vehicleDocuments>;
@@ -40,6 +41,7 @@ type ColumnKey =
   | "registration"
   | "documents"
   | "serviceHistory"
+  | "checklistHistory"
   | "mileage"
   | "service"
   | "tyres"
@@ -53,6 +55,7 @@ const COLUMN_LABELS: Record<ColumnKey, string> = {
   registration: "Registration",
   documents: "Documents",
   serviceHistory: "Service History",
+  checklistHistory: "Checklist History",
   mileage: "Mileage",
   service: "Next Service",
   tyres: "Tyres",
@@ -72,13 +75,16 @@ function renderCell(
   key: ColumnKey,
   vehicle: Vehicle,
   documentsByVehicle: Map<number, VehicleDocument[]>,
-  serviceLogsByVehicle: Map<number, ServiceLog[]>
+  serviceLogsByVehicle: Map<number, ServiceLog[]>,
+  trailers: Vehicle[],
+  checklistsByVehicle: Map<number, ChecklistWithItems[]>,
+  vehicleRegById: Map<number, string>
 ) {
   switch (key) {
     case "callsign":
       return vehicle.callsign ?? "—";
     case "registration":
-      return <VehicleDetailsDialog vehicle={vehicle} />;
+      return <VehicleDetailsDialog vehicle={vehicle} trailers={trailers} />;
     case "documents":
       return (
         <VehicleDocumentsDialog
@@ -109,15 +115,35 @@ function renderCell(
     case "driver":
       return vehicle.landSupportName ?? "—";
     case "licenseDisc":
-      return <DateExpiryBadge expiry={vehicle.licenseDiscExpiry} />;
+      return (
+        <LicenseDiscDialog
+          vehicleId={vehicle.id}
+          registrationNumber={vehicle.registrationNumber}
+          expiry={vehicle.licenseDiscExpiry}
+        />
+      );
     case "location":
       return vehicle.currentLocation ?? "—";
     case "notes":
       return vehicle.checklistNotes ?? "—";
+    case "checklistHistory":
+      return (
+        <ChecklistHistoryDialog
+          registrationNumber={vehicle.registrationNumber}
+          checklists={checklistsByVehicle.get(vehicle.id) ?? []}
+          vehicleRegById={vehicleRegById}
+        />
+      );
   }
 }
 
-function VehicleDetailsDialog({ vehicle }: { vehicle: Vehicle }) {
+function VehicleDetailsDialog({
+  vehicle,
+  trailers,
+}: {
+  vehicle: Vehicle;
+  trailers: Vehicle[];
+}) {
   return (
     <Dialog>
       <DialogTrigger asChild>
@@ -157,6 +183,7 @@ function VehicleDetailsDialog({ vehicle }: { vehicle: Vehicle }) {
             <VehicleChecklistDialog
               vehicleId={vehicle.id}
               registrationNumber={vehicle.registrationNumber}
+              trailers={trailers}
             />
             <Button variant="outline" size="sm" disabled>
               Toolkit Checklist
@@ -211,12 +238,18 @@ function SortableColumnHead({
 
 export function VehiclesTable({
   vehicles,
+  trailers,
   documentsByVehicle,
   serviceLogsByVehicle,
+  checklistsByVehicle,
+  vehicleRegById,
 }: {
   vehicles: Vehicle[];
+  trailers: Vehicle[];
   documentsByVehicle: Map<number, VehicleDocument[]>;
   serviceLogsByVehicle: Map<number, ServiceLog[]>;
+  checklistsByVehicle: Map<number, ChecklistWithItems[]>;
+  vehicleRegById: Map<number, string>;
 }) {
   const { order, moveColumn } = useColumnOrder(
     COLUMN_ORDER_STORAGE_KEY,
@@ -259,7 +292,15 @@ export function VehiclesTable({
                     RIGHT_ALIGNED_COLUMNS.has(columnKey) && "text-right"
                   )}
                 >
-                  {renderCell(columnKey, v, documentsByVehicle, serviceLogsByVehicle)}
+                  {renderCell(
+                    columnKey,
+                    v,
+                    documentsByVehicle,
+                    serviceLogsByVehicle,
+                    trailers,
+                    checklistsByVehicle,
+                    vehicleRegById
+                  )}
                 </TableCell>
               ))}
             </TableRow>

@@ -8,11 +8,8 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import {
-  ExpiryBadge,
-  DateExpiryBadge,
-  BoolBadge,
-} from "@/components/fleet-badges";
+import { ExpiryBadge, BoolBadge } from "@/components/fleet-badges";
+import { LicenseDiscDialog } from "@/components/license-disc-dialog";
 
 type Vehicle = InferSelectModel<typeof vehicles>;
 
@@ -48,7 +45,11 @@ export function TrailersTable({ trailers }: { trailers: Vehicle[] }) {
             <TableCell>{t.equipment ?? "—"}</TableCell>
             <TableCell>{t.currentLocation ?? "—"}</TableCell>
             <TableCell>
-              <DateExpiryBadge expiry={t.licenseDiscExpiry} />
+              <LicenseDiscDialog
+                vehicleId={t.id}
+                registrationNumber={t.registrationNumber}
+                expiry={t.licenseDiscExpiry}
+              />
             </TableCell>
             <TableCell>
               <ExpiryBadge expiry={t.aaCarnetExpiry} />

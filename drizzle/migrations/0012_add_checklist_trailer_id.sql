@@ -1,0 +1,2 @@
+ALTER TABLE "vehicle_checklists" ADD COLUMN "trailer_id" integer;--> statement-breakpoint
+ALTER TABLE "vehicle_checklists" ADD CONSTRAINT "vehicle_checklists_trailer_id_vehicles_id_fk" FOREIGN KEY ("trailer_id") REFERENCES "public"."vehicles"("id") ON DELETE set null ON UPDATE no action;

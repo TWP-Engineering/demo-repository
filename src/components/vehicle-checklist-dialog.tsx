@@ -10,14 +10,19 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { VehicleChecklistForm } from "@/components/vehicle-checklist-form";
+import {
+  VehicleChecklistForm,
+  type VehicleOption,
+} from "@/components/vehicle-checklist-form";
 
 export function VehicleChecklistDialog({
   vehicleId,
   registrationNumber,
+  trailers,
 }: {
   vehicleId: number;
   registrationNumber: string;
+  trailers: VehicleOption[];
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -44,6 +49,7 @@ export function VehicleChecklistDialog({
         <VehicleChecklistForm
           key={formKey}
           vehicleId={vehicleId}
+          trailers={trailers}
           onSubmitted={() => router.refresh()}
         />
       </DialogContent>

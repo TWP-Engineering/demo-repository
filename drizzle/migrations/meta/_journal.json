@@ -85,6 +85,13 @@
       "when": 1785315187028,
       "tag": "0011_add_checklist_current_location",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1785327222821,
+      "tag": "0012_add_checklist_trailer_id",
+      "breakpoints": true
     }
   ]
 }

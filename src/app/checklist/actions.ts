@@ -9,7 +9,7 @@ import { recordMileageAndRefreshVehicle } from "@/lib/mileage";
 import { s3, S3_BUCKET } from "@/lib/s3";
 import {
   VEHICLE_CHECKLIST_SECTIONS,
-  TRAILER_FOLDER_SECTION,
+  TRAILER_SECTIONS,
   checklistItemFieldName,
 } from "@/lib/vehicle-checklist-items";
 
@@ -32,6 +32,8 @@ export async function submitVehicleChecklist(formData: FormData) {
   const mileage = Number(formData.get("mileage"));
   const checklistDate = requiredString(formData.get("checklistDate"));
   const towingTrailer = formData.get("towingTrailer") === "true";
+  const trailerIdRaw = towingTrailer ? Number(formData.get("trailerId")) : NaN;
+  const trailerId = Number.isInteger(trailerIdRaw) ? trailerIdRaw : null;
   const damagesNotes = optionalString(formData.get("damagesNotes"));
   const signatureName = optionalString(formData.get("signatureName"));
 
@@ -57,7 +59,7 @@ export async function submitVehicleChecklist(formData: FormData) {
   }
 
   const sections = towingTrailer
-    ? [...VEHICLE_CHECKLIST_SECTIONS, TRAILER_FOLDER_SECTION]
+    ? [...VEHICLE_CHECKLIST_SECTIONS, ...TRAILER_SECTIONS]
     : VEHICLE_CHECKLIST_SECTIONS;
   const items = sections.flatMap((section) => section.items);
 
@@ -109,6 +111,7 @@ export async function submitVehicleChecklist(formData: FormData) {
         mileage,
         checklistDate,
         towingTrailer,
+        trailerId,
         damagesNotes,
         signatureName,
       })

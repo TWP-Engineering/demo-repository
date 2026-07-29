@@ -104,6 +104,7 @@ export const vehicleChecklists = pgTable('vehicle_checklists', {
   mileage: integer('mileage').notNull(),
   checklistDate: date('checklist_date').notNull(),
   towingTrailer: boolean('towing_trailer').default(false).notNull(),
+  trailerId: integer('trailer_id').references(() => vehicles.id, { onDelete: 'set null' }),
   damagesNotes: text('damages_notes'),
   signatureName: varchar('signature_name', { length: 100 }),
 
