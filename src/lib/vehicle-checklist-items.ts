@@ -1,6 +1,7 @@
 export type ChecklistItemDef = {
   key: string;
   label: string;
+  postLabel?: string;
   note?: string;
   photo?: boolean;
 };
@@ -8,6 +9,7 @@ export type ChecklistItemDef = {
 export type ChecklistSectionDef = {
   key: string;
   label: string;
+  note?: string;
   items: ChecklistItemDef[];
 };
 
@@ -16,17 +18,21 @@ export const VEHICLE_CHECKLIST_SECTIONS: ChecklistSectionDef[] = [
     key: "vehicle_checklist",
     label: "Vehicle Checklist",
     items: [
-      { key: "battery", label: "Connect/disconnect Battery" },
+      {
+        key: "battery",
+        label: "Is the battery connected and secured?",
+        postLabel: "Is the battery disconnected and secured?",
+      },
       {
         key: "spare_keys_swap",
         label: "Check Spare Keys and swap between vehicles",
       },
-      { key: "indicators", label: "Indicators" },
-      { key: "brake_lights", label: "Brake Lights" },
-      { key: "reverse_light", label: "Reverse Light" },
-      { key: "head_lights", label: "Head lights" },
-      { key: "hazard_lights", label: "Hazard lights" },
-      { key: "tyres", label: "Tyre/Spare tyres tread and pressure OK?" },
+      { key: "indicators", label: "Indicators working?" },
+      { key: "brake_lights", label: "Brake lights working?" },
+      { key: "reverse_light", label: "Reverse lights working?" },
+      { key: "head_lights", label: "Head lights working?" },
+      { key: "hazard_lights", label: "Hazard lights working?" },
+      { key: "tyres", label: "All tyres thread and pressure OK?" },
       { key: "oil_level", label: "Oil level OK?" },
       { key: "cooling_water", label: "Cooling water level OK?" },
       { key: "brake_fluid", label: "Brake Fluid level OK?" },
@@ -42,17 +48,13 @@ export const VEHICLE_CHECKLIST_SECTIONS: ChecklistSectionDef[] = [
   {
     key: "bolts",
     label: "Bolts",
+    note: "Please make a note if any of these bolts are missing.",
     items: [
-      { key: "bullbar", label: "Bullbar" },
-      { key: "ubolts", label: "4 x ubolts on suspension" },
-      { key: "shock_absorber_bolts", label: "Shock absorber bolts" },
-      { key: "tow_bar", label: "Tow bar" },
+      { key: "bullbar", label: "Tighten 10x bullbar bolts" },
+      { key: "ubolts", label: "Tighten 8x u-bolts on suspension" },
+      { key: "shock_absorber_bolts", label: "Tighten 4x shock absorber bolts" },
+      { key: "tow_bar", label: "Tighten 8x tow bar bolts" },
     ],
-  },
-  {
-    key: "spare_parts",
-    label: "Spare Parts",
-    items: [{ key: "fuel_filter", label: "Fuel filter" }],
   },
   {
     key: "vehicle_folder",
@@ -77,7 +79,6 @@ export const VEHICLE_CHECKLIST_SECTIONS: ChecklistSectionDef[] = [
         key: "emergency_comms_plan",
         label: "Emergency communications plan per expedition",
       },
-      { key: "land_support_guidebook", label: "Land Support Guidebook" },
     ],
   },
 ];

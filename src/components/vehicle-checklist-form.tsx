@@ -63,12 +63,14 @@ function SectionHeader({ children }: { children: ReactNode }) {
 
 function ChecklistSection({
   section,
+  checklistType,
   itemStates,
   onItemChange,
   windshieldPhoto,
   onWindshieldPhotoChange,
 }: {
   section: ChecklistSectionDef;
+  checklistType: ChecklistType;
   itemStates: Record<string, ItemState>;
   onItemChange: (key: string, state: ItemState) => void;
   windshieldPhoto: File | null;
@@ -77,9 +79,16 @@ function ChecklistSection({
   return (
     <div className="space-y-2">
       <SectionHeader>{section.label}</SectionHeader>
+      {section.note && (
+        <p className="text-muted-foreground text-xs">{section.note}</p>
+      )}
       <div className="space-y-3">
         {section.items.map((item) => {
           const state = itemStates[item.key] ?? { checked: false, comment: "" };
+          const label =
+            checklistType === "Post-Expedition" && item.postLabel
+              ? item.postLabel
+              : item.label;
           return (
             <div key={item.key} className="space-y-1.5 border-b pb-2 last:border-0">
               <div className="flex items-start gap-2">
@@ -92,7 +101,7 @@ function ChecklistSection({
                   }
                 />
                 <div className="flex-1 text-sm">
-                  {item.label}
+                  {label}
                   {item.note && (
                     <span className="text-muted-foreground ml-1.5 text-xs">
                       ({item.note})
@@ -165,7 +174,6 @@ export function VehicleChecklistForm({
   );
   const [windshieldPhoto, setWindshieldPhoto] = useState<File | null>(null);
   const [damagesNotes, setDamagesNotes] = useState("");
-  const [signatureName, setSignatureName] = useState("");
 
   function resetAll() {
     setStep(1);
@@ -182,7 +190,6 @@ export function VehicleChecklistForm({
     setTrailerItemStates(emptyItemStates([TRAILER_FOLDER_SECTION]));
     setWindshieldPhoto(null);
     setDamagesNotes("");
-    setSignatureName("");
   }
 
   function handleContinue() {
@@ -235,7 +242,6 @@ export function VehicleChecklistForm({
     formData.set("checklistDate", date);
     formData.set("towingTrailer", String(towingTrailer));
     formData.set("damagesNotes", damagesNotes);
-    formData.set("signatureName", signatureName);
 
     for (const [key, state] of Object.entries(itemStates)) {
       if (state.checked) formData.set(checklistItemFieldName(key, "checked"), "on");
@@ -404,6 +410,7 @@ export function VehicleChecklistForm({
         <ChecklistSection
           key={section.key}
           section={section}
+          checklistType={checklistType}
           itemStates={itemStates}
           onItemChange={(key, state) =>
             setItemStates((prev) => ({ ...prev, [key]: state }))
@@ -426,6 +433,7 @@ export function VehicleChecklistForm({
       {towingTrailer && (
         <ChecklistSection
           section={TRAILER_FOLDER_SECTION}
+          checklistType={checklistType}
           itemStates={trailerItemStates}
           onItemChange={(key, state) =>
             setTrailerItemStates((prev) => ({ ...prev, [key]: state }))
@@ -436,10 +444,9 @@ export function VehicleChecklistForm({
       )}
 
       <div className="space-y-2">
-        <SectionHeader>List any Vehicle Damages and/or Defects?</SectionHeader>
-        <p className="text-muted-foreground text-xs">
-          If multiple drivers for one vehicle, do a handover and sign.
-        </p>
+        <SectionHeader>
+          Any other damages/defects that were not listed above?
+        </SectionHeader>
         <textarea
           value={damagesNotes}
           onChange={(e) => setDamagesNotes(e.target.value)}
@@ -447,14 +454,6 @@ export function VehicleChecklistForm({
           className="border-input min-h-20 w-full rounded-md border bg-transparent px-3 py-2 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
         />
       </div>
-
-      <Field label="Signature (type full name to confirm)">
-        <Input
-          value={signatureName}
-          onChange={(e) => setSignatureName(e.target.value)}
-          placeholder="Full name"
-        />
-      </Field>
 
       {error && <p className="text-destructive text-sm">{error}</p>}
 
