@@ -1,0 +1,10 @@
+node_modules
+.next
+.git
+.env
+.env.*
+!.env.example
+.agent_core
+npm-debug.log*
+*.tmp.ts
+*.tmp.mjs
