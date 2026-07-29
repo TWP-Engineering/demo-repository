@@ -24,14 +24,21 @@ ENV NEXT_TELEMETRY_DISABLED=1
 RUN addgroup --system --gid 1001 nodejs \
   && adduser --system --uid 1001 nextjs
 
-COPY --from=builder /app/public ./public
-COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
-COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev
 
+COPY --from=builder /app/.next ./.next
+COPY --from=builder /app/public ./public
+COPY --from=builder /app/next.config.ts ./next.config.ts
+COPY drizzle ./drizzle
+COPY scripts ./scripts
+
+RUN chown -R nextjs:nodejs /app
 USER nextjs
 
 EXPOSE 3000
-ENV PORT=3000
-ENV HOSTNAME="0.0.0.0"
 
-CMD ["node", "server.js"]
+# Applies any pending migrations against DATABASE_URL before serving traffic -
+# needed because the production database is only reachable from inside this
+# network, not from outside where migrations would normally be run manually.
+CMD ["sh", "-c", "node scripts/migrate.mjs && npm start"]
