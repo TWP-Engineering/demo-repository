@@ -1,0 +1,1 @@
+ALTER TABLE "vehicle_checklists" ADD COLUMN "current_location" text;

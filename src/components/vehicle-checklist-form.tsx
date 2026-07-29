@@ -10,6 +10,7 @@ import {
   checklistItemFieldName,
   type ChecklistSectionDef,
 } from "@/lib/vehicle-checklist-items";
+import { COUNTRY_OPTIONS } from "@/lib/countries";
 import { submitVehicleChecklist } from "@/app/checklist/actions";
 
 export type VehicleOption = {
@@ -148,6 +149,8 @@ export function VehicleChecklistForm({
 
   const [selectedVehicleId, setSelectedVehicleId] = useState("");
   const [driverName, setDriverName] = useState("");
+  const [country, setCountry] = useState("");
+  const [otherCountry, setOtherCountry] = useState("");
   const [tripName, setTripName] = useState("");
   const [mileage, setMileage] = useState("");
   const [checklistType, setChecklistType] = useState<ChecklistType>("Pre-Expedition");
@@ -168,6 +171,8 @@ export function VehicleChecklistForm({
     setStep(1);
     setSelectedVehicleId("");
     setDriverName("");
+    setCountry("");
+    setOtherCountry("");
     setTripName("");
     setMileage("");
     setChecklistType("Pre-Expedition");
@@ -187,6 +192,14 @@ export function VehicleChecklistForm({
     }
     if (!driverName.trim()) {
       setError("Enter the driver's name.");
+      return;
+    }
+    if (!country) {
+      setError("Select the vehicle's current location.");
+      return;
+    }
+    if (country === "Other" && !otherCountry.trim()) {
+      setError("Enter the country name.");
       return;
     }
     if (!tripName.trim()) {
@@ -210,9 +223,12 @@ export function VehicleChecklistForm({
       return;
     }
 
+    const resolvedLocation = country === "Other" ? otherCountry.trim() : country;
+
     const formData = new FormData();
     formData.set("vehicleId", String(vehicleId));
     formData.set("driverName", driverName);
+    formData.set("currentLocation", resolvedLocation);
     formData.set("tripName", tripName);
     formData.set("checklistType", checklistType);
     formData.set("mileage", mileage);
@@ -297,6 +313,30 @@ export function VehicleChecklistForm({
             placeholder="Driver's name"
           />
         </Field>
+        <Field label="Current Location">
+          <select
+            value={country}
+            onChange={(e) => setCountry(e.target.value)}
+            className={selectClassName}
+          >
+            <option value="" disabled>
+              Select a country
+            </option>
+            {COUNTRY_OPTIONS.map((c) => (
+              <option key={c} value={c}>
+                {c}
+              </option>
+            ))}
+          </select>
+          {country === "Other" && (
+            <Input
+              value={otherCountry}
+              onChange={(e) => setOtherCountry(e.target.value)}
+              placeholder="Country name"
+              className="mt-2"
+            />
+          )}
+        </Field>
         <Field label="Trip Name">
           <Input
             value={tripName}
@@ -341,6 +381,10 @@ export function VehicleChecklistForm({
       <div className="bg-muted space-y-1 rounded-md px-3 py-2 text-sm">
         <p>
           <span className="text-muted-foreground">Driver:</span> {driverName}
+        </p>
+        <p>
+          <span className="text-muted-foreground">Location:</span>{" "}
+          {country === "Other" ? otherCountry : country}
         </p>
         <p>
           <span className="text-muted-foreground">Trip:</span> {tripName}

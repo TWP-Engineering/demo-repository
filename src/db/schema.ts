@@ -98,6 +98,7 @@ export const vehicleChecklists = pgTable('vehicle_checklists', {
   id: serial('id').primaryKey(),
   vehicleId: integer('vehicle_id').references(() => vehicles.id, { onDelete: 'cascade' }).notNull(),
   driverName: varchar('driver_name', { length: 100 }).notNull(),
+  currentLocation: text('current_location'),
   tripName: varchar('trip_name', { length: 200 }),
   checklistType: checklistTypeEnum('checklist_type').notNull(),
   mileage: integer('mileage').notNull(),

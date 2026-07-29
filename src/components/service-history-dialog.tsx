@@ -35,7 +35,7 @@ function AddInvoiceForm({ vehicleId }: { vehicleId: number }) {
       return;
     }
     if (mileage.trim() === "" || Number.isNaN(Number(mileage))) {
-      setError("Enter the ODO Out reading.");
+      setError("Enter the mileage reading.");
       return;
     }
 
@@ -62,7 +62,7 @@ function AddInvoiceForm({ vehicleId }: { vehicleId: number }) {
       <div className="flex items-end gap-2">
         <div className="flex-1 space-y-1">
           <label className="text-muted-foreground text-xs">
-            ODO Out (km)
+            Mileage (km)
           </label>
           <Input
             type="number"

@@ -25,11 +25,14 @@ export async function recordMileageAndRefreshVehicle(
     ...(dateRecorded ? { dateRecorded } : {}),
   });
 
+  // Ordered by id (insertion order), not dateRecorded: entries carry a
+  // user-chosen date (sometimes date-only, sometimes backdated) that isn't a
+  // reliable signal for "which entry was submitted most recently."
   const [latest] = await tx
     .select({ mileageRecorded: mileageHistory.mileageRecorded })
     .from(mileageHistory)
     .where(eq(mileageHistory.vehicleId, vehicleId))
-    .orderBy(desc(mileageHistory.dateRecorded))
+    .orderBy(desc(mileageHistory.id))
     .limit(1);
 
   if (latest) {
@@ -37,7 +40,6 @@ export async function recordMileageAndRefreshVehicle(
       .update(vehicles)
       .set({
         currentMileage: latest.mileageRecorded,
-        nextServiceDueMileage: latest.mileageRecorded + 10000,
         updatedAt: new Date(),
       })
       .where(eq(vehicles.id, vehicleId));

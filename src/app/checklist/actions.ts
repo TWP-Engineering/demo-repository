@@ -26,6 +26,7 @@ function requiredString(value: FormDataEntryValue | null): string {
 export async function submitVehicleChecklist(formData: FormData) {
   const vehicleId = Number(formData.get("vehicleId"));
   const driverName = requiredString(formData.get("driverName"));
+  const currentLocation = optionalString(formData.get("currentLocation"));
   const tripName = optionalString(formData.get("tripName"));
   const checklistTypeRaw = formData.get("checklistType");
   const mileage = Number(formData.get("mileage"));
@@ -102,6 +103,7 @@ export async function submitVehicleChecklist(formData: FormData) {
       .values({
         vehicleId,
         driverName,
+        currentLocation,
         tripName,
         checklistType: checklistTypeRaw as (typeof checklistTypeEnum.enumValues)[number],
         mileage,
@@ -125,6 +127,15 @@ export async function submitVehicleChecklist(formData: FormData) {
       source: "App Checklist",
       dateRecorded: new Date(checklistDate),
     });
+
+    await tx
+      .update(vehicles)
+      .set({
+        landSupportName: driverName,
+        ...(currentLocation ? { currentLocation } : {}),
+        updatedAt: new Date(),
+      })
+      .where(eq(vehicles.id, vehicleId));
   });
 
   revalidatePath("/dashboard");

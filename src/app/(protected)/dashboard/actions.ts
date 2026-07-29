@@ -2,10 +2,11 @@
 
 import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
+import { eq } from "drizzle-orm";
 import { PutObjectCommand } from "@aws-sdk/client-s3";
 import { auth } from "@/lib/auth";
 import { db } from "@/db";
-import { vehicleDocuments, documentTypeEnum, serviceLogs } from "@/db/schema";
+import { vehicleDocuments, documentTypeEnum, serviceLogs, vehicles } from "@/db/schema";
 import { s3, S3_BUCKET } from "@/lib/s3";
 import { recordMileageAndRefreshVehicle } from "@/lib/mileage";
 
@@ -118,6 +119,14 @@ export async function uploadServiceInvoice(formData: FormData) {
       mileage,
       source: "Service Invoice",
     });
+
+    await tx
+      .update(vehicles)
+      .set({
+        nextServiceDueMileage: mileage + 10000,
+        updatedAt: new Date(),
+      })
+      .where(eq(vehicles.id, vehicleId));
   });
 
   revalidatePath("/dashboard");
