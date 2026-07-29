@@ -1,0 +1,127 @@
+export type ChecklistItemDef = {
+  key: string;
+  label: string;
+  note?: string;
+  photo?: boolean;
+};
+
+export type ChecklistSectionDef = {
+  key: string;
+  label: string;
+  items: ChecklistItemDef[];
+};
+
+export const VEHICLE_CHECKLIST_SECTIONS: ChecklistSectionDef[] = [
+  {
+    key: "vehicle_checklist",
+    label: "Vehicle Checklist",
+    items: [
+      { key: "battery", label: "Connect/disconnect Battery" },
+      {
+        key: "spare_keys_swap",
+        label: "Check Spare Keys and swap between vehicles",
+      },
+      { key: "indicators", label: "Indicators" },
+      { key: "brake_lights", label: "Brake Lights" },
+      { key: "reverse_light", label: "Reverse Light" },
+      { key: "head_lights", label: "Head lights" },
+      { key: "hazard_lights", label: "Hazard lights" },
+      { key: "tyres", label: "Tyre/Spare tyres tread and pressure OK?" },
+      { key: "oil_level", label: "Oil level OK?" },
+      { key: "cooling_water", label: "Cooling water level OK?" },
+      { key: "brake_fluid", label: "Brake Fluid level OK?" },
+      { key: "windshield_water", label: "Windshield water sufficient?" },
+      {
+        key: "windshield_cracks",
+        label: "Any cracks on windshield?",
+        note: "If cracked, send a photo",
+        photo: true,
+      },
+    ],
+  },
+  {
+    key: "bolts",
+    label: "Bolts",
+    items: [
+      { key: "bullbar", label: "Bullbar" },
+      { key: "ubolts", label: "4 x ubolts on suspension" },
+      { key: "shock_absorber_bolts", label: "Shock absorber bolts" },
+      { key: "tow_bar", label: "Tow bar" },
+    ],
+  },
+  {
+    key: "spare_parts",
+    label: "Spare Parts",
+    items: [{ key: "fuel_filter", label: "Fuel filter" }],
+  },
+  {
+    key: "vehicle_folder",
+    label: "Vehicle Folder",
+    items: [
+      {
+        key: "driver_list_passports",
+        label: "Driver list updated and passport copies of drivers",
+      },
+      { key: "wbt_authorization_letter", label: "WBT Authorization letter" },
+      { key: "police_clearance", label: "Police clearance" },
+      { key: "satib_insurance_letters", label: "SATIB/Insurance letters" },
+      {
+        key: "vehicle_registration_certified_copy",
+        label: "Vehicle Registration - certified copy",
+      },
+      {
+        key: "license_disc_copy",
+        label: "Vehicle License Disc copy - license up to date?",
+      },
+      {
+        key: "emergency_comms_plan",
+        label: "Emergency communications plan per expedition",
+      },
+      { key: "land_support_guidebook", label: "Land Support Guidebook" },
+    ],
+  },
+];
+
+export const TRAILER_FOLDER_SECTION: ChecklistSectionDef = {
+  key: "trailer_folder",
+  label: "Trailer Folder",
+  items: [
+    {
+      key: "trailer_driver_list_passports",
+      label: "Driver list updated and passport copies of drivers",
+    },
+    {
+      key: "trailer_wbt_authorization_letter",
+      label: "WBT Authorization letter",
+    },
+    { key: "trailer_police_clearance", label: "Police clearance" },
+    {
+      key: "trailer_satib_insurance_letters",
+      label: "SATIB/Insurance letters",
+    },
+    {
+      key: "trailer_vehicle_registration_paper_certified_copy",
+      label: "Vehicle Registration paper - certified copy",
+    },
+    {
+      key: "trailer_license_disc_copy",
+      label: "Vehicle License Disc copy - license up to date",
+    },
+    {
+      key: "trailer_emergency_comms_plan",
+      label: "Emergency communications plan per expedition",
+    },
+    {
+      key: "trailer_canoe_mekoro_permits",
+      label: "Permits for canoes / mekoros",
+    },
+    {
+      key: "trailer_ibdf_expiry",
+      label: "IBDF expiry (if different to vehicle)",
+    },
+  ],
+};
+
+export function checklistItemFieldName(itemKey: string, field: "checked" | "comment" | "photo") {
+  return `item_${itemKey}_${field}`;
+}

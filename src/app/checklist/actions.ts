@@ -2,41 +2,49 @@
 
 import { revalidatePath } from "next/cache";
 import { eq } from "drizzle-orm";
+import { PutObjectCommand } from "@aws-sdk/client-s3";
 import { db } from "@/db";
-import { expeditionChecklists, vehicles } from "@/db/schema";
+import { vehicleChecklists, vehicleChecklistItems, vehicles, checklistTypeEnum } from "@/db/schema";
 import { recordMileageAndRefreshVehicle } from "@/lib/mileage";
+import { s3, S3_BUCKET } from "@/lib/s3";
+import {
+  VEHICLE_CHECKLIST_SECTIONS,
+  TRAILER_FOLDER_SECTION,
+  checklistItemFieldName,
+} from "@/lib/vehicle-checklist-items";
 
 function optionalString(value: FormDataEntryValue | null): string | null {
   return typeof value === "string" && value.trim() !== "" ? value.trim() : null;
 }
 
-function optionalDate(value: FormDataEntryValue | null): string | null {
-  return typeof value === "string" && value.trim() !== "" ? value : null;
+function requiredString(value: FormDataEntryValue | null): string {
+  const s = optionalString(value);
+  if (!s) throw new Error("Missing required field.");
+  return s;
 }
 
-function optionalInt(value: FormDataEntryValue | null): number | null {
-  if (typeof value !== "string" || value.trim() === "") return null;
-  const parsed = Number(value);
-  return Number.isInteger(parsed) ? parsed : null;
-}
-
-export async function submitExpeditionChecklist(formData: FormData) {
+export async function submitVehicleChecklist(formData: FormData) {
   const vehicleId = Number(formData.get("vehicleId"));
-  const driverName = optionalString(formData.get("driverName"));
-  const postExpeditionDate = optionalDate(formData.get("postExpeditionDate"));
-  const postMileage = optionalInt(formData.get("postMileage"));
+  const driverName = requiredString(formData.get("driverName"));
+  const tripName = optionalString(formData.get("tripName"));
+  const checklistTypeRaw = formData.get("checklistType");
+  const mileage = Number(formData.get("mileage"));
+  const checklistDate = requiredString(formData.get("checklistDate"));
+  const towingTrailer = formData.get("towingTrailer") === "true";
+  const damagesNotes = optionalString(formData.get("damagesNotes"));
+  const signatureName = optionalString(formData.get("signatureName"));
 
   if (!Number.isInteger(vehicleId)) {
     throw new Error("Choose a vehicle.");
   }
-  if (!driverName) {
-    throw new Error("Enter the driver's name.");
+  if (
+    typeof checklistTypeRaw !== "string" ||
+    !(checklistTypeEnum.enumValues as readonly string[]).includes(checklistTypeRaw)
+  ) {
+    throw new Error("Choose a checklist type.");
   }
-  if (!postExpeditionDate) {
-    throw new Error("Enter the date the vehicle was returned.");
-  }
-  if (postMileage == null || postMileage < 0) {
-    throw new Error("Enter a valid return mileage.");
+  if (!Number.isInteger(mileage) || mileage < 0) {
+    throw new Error("Enter a valid mileage.");
   }
 
   const [vehicle] = await db
@@ -47,24 +55,75 @@ export async function submitExpeditionChecklist(formData: FormData) {
     throw new Error("Vehicle not found.");
   }
 
+  const sections = towingTrailer
+    ? [...VEHICLE_CHECKLIST_SECTIONS, TRAILER_FOLDER_SECTION]
+    : VEHICLE_CHECKLIST_SECTIONS;
+  const items = sections.flatMap((section) => section.items);
+
+  const itemRows = await Promise.all(
+    items.map(async (item) => {
+      const checked = formData.get(checklistItemFieldName(item.key, "checked")) === "on";
+      const comment = optionalString(formData.get(checklistItemFieldName(item.key, "comment")));
+
+      let photoKey: string | null = null;
+      let photoName: string | null = null;
+
+      if (item.photo) {
+        const file = formData.get(checklistItemFieldName(item.key, "photo"));
+        if (file instanceof File && file.size > 0) {
+          const ext = file.name.includes(".") ? file.name.split(".").pop() : null;
+          photoKey = `vehicle-checklists/${vehicleId}/${item.key}-${Date.now()}${ext ? `.${ext}` : ""}`;
+          const buffer = Buffer.from(await file.arrayBuffer());
+          await s3.send(
+            new PutObjectCommand({
+              Bucket: S3_BUCKET,
+              Key: photoKey,
+              Body: buffer,
+              ContentType: file.type || "application/octet-stream",
+            })
+          );
+          photoName = file.name;
+        }
+      }
+
+      return {
+        itemKey: item.key,
+        checked,
+        comment,
+        photoKey,
+        photoName,
+      };
+    })
+  );
+
   await db.transaction(async (tx) => {
-    await tx.insert(expeditionChecklists).values({
-      vehicleId,
-      driverName,
-      expeditionName: optionalString(formData.get("expeditionName")),
-      preExpeditionDate: optionalDate(formData.get("preExpeditionDate")),
-      preMileage: optionalInt(formData.get("preMileage")),
-      preIbdfValidUntil: optionalDate(formData.get("preIbdfValidUntil")),
-      postExpeditionDate,
-      postMileage,
-      postIbdfValidUntil: optionalDate(formData.get("postIbdfValidUntil")),
-    });
+    const [checklist] = await tx
+      .insert(vehicleChecklists)
+      .values({
+        vehicleId,
+        driverName,
+        tripName,
+        checklistType: checklistTypeRaw as (typeof checklistTypeEnum.enumValues)[number],
+        mileage,
+        checklistDate,
+        towingTrailer,
+        damagesNotes,
+        signatureName,
+      })
+      .returning({ id: vehicleChecklists.id });
+
+    await tx.insert(vehicleChecklistItems).values(
+      itemRows.map((row) => ({
+        checklistId: checklist.id,
+        ...row,
+      }))
+    );
 
     await recordMileageAndRefreshVehicle(tx, {
       vehicleId,
-      mileage: postMileage,
+      mileage,
       source: "App Checklist",
-      dateRecorded: new Date(postExpeditionDate),
+      dateRecorded: new Date(checklistDate),
     });
   });
 

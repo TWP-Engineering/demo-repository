@@ -1,0 +1,1 @@
+DROP TABLE "expedition_checklists" CASCADE;

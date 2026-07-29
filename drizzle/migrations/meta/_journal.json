@@ -64,6 +64,20 @@
       "when": 1784814046169,
       "tag": "0008_worried_ser_duncan",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1785312362650,
+      "tag": "0009_add_vehicle_checklists",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1785312412621,
+      "tag": "0010_drop_expedition_checklists",
+      "breakpoints": true
     }
   ]
 }

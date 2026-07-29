@@ -12,6 +12,7 @@ export const documentTypeEnum = pgEnum('document_type', [
   'TIP',
   'IBDF',
 ]);
+export const checklistTypeEnum = pgEnum('checklist_type', ['Pre-Expedition', 'Post-Expedition']);
 
 // 1. Vehicles Table
 export const vehicles = pgTable('vehicles', {
@@ -24,16 +25,16 @@ export const vehicles = pgTable('vehicles', {
   makeModel: varchar('make_model', { length: 100 }).notNull(),
   color: varchar('color', { length: 50 }),
   callsign: varchar('callsign', { length: 50 }).unique(),
-  
+
   // Status & Location
   currentLocation: text('current_location'),
   currentMileage: integer('current_mileage').default(0).notNull(),
-  
+
   // Service Data
   lastServiceDate: date('last_service_date'),
   lastServiceMileage: integer('last_service_mileage'),
   nextServiceDueMileage: integer('next_service_due_mileage'),
-  
+
   // General Logistics
   insuranceDetails: text('insurance_details'),
   policeClearance: boolean('police_clearance').default(false),
@@ -92,22 +93,31 @@ export const serviceLogs = pgTable('service_logs', {
   createdAt: timestamp('created_at').defaultNow().notNull(),
 });
 
-// 4. Expedition Checklists Table (Driver-submitted pre/post trip form)
-export const expeditionChecklists = pgTable('expedition_checklists', {
+// 4. Vehicle Checklists Table (Driver-submitted pre/post expedition checklist)
+export const vehicleChecklists = pgTable('vehicle_checklists', {
   id: serial('id').primaryKey(),
   vehicleId: integer('vehicle_id').references(() => vehicles.id, { onDelete: 'cascade' }).notNull(),
   driverName: varchar('driver_name', { length: 100 }).notNull(),
-  expeditionName: varchar('expedition_name', { length: 200 }),
-
-  preExpeditionDate: date('pre_expedition_date'),
-  preMileage: integer('pre_mileage'),
-  preIbdfValidUntil: date('pre_ibdf_valid_until'),
-
-  postExpeditionDate: date('post_expedition_date').notNull(),
-  postMileage: integer('post_mileage').notNull(),
-  postIbdfValidUntil: date('post_ibdf_valid_until'),
+  tripName: varchar('trip_name', { length: 200 }),
+  checklistType: checklistTypeEnum('checklist_type').notNull(),
+  mileage: integer('mileage').notNull(),
+  checklistDate: date('checklist_date').notNull(),
+  towingTrailer: boolean('towing_trailer').default(false).notNull(),
+  damagesNotes: text('damages_notes'),
+  signatureName: varchar('signature_name', { length: 100 }),
 
   submittedAt: timestamp('submitted_at').defaultNow().notNull(),
+});
+
+// 4b. Vehicle Checklist Items Table (one row per checklist item answered on a submission)
+export const vehicleChecklistItems = pgTable('vehicle_checklist_items', {
+  id: serial('id').primaryKey(),
+  checklistId: integer('checklist_id').references(() => vehicleChecklists.id, { onDelete: 'cascade' }).notNull(),
+  itemKey: text('item_key').notNull(),
+  checked: boolean('checked').default(false).notNull(),
+  comment: text('comment'),
+  photoKey: text('photo_key'),
+  photoName: text('photo_name'),
 });
 
 // 5. Vehicle Documents Table (One current file per document type per vehicle)
@@ -127,13 +137,21 @@ export const vehiclesRelations = relations(vehicles, ({ many }) => ({
   mileageHistory: many(mileageHistory),
   serviceLogs: many(serviceLogs),
   documents: many(vehicleDocuments),
-  expeditionChecklists: many(expeditionChecklists),
+  vehicleChecklists: many(vehicleChecklists),
 }));
 
-export const expeditionChecklistsRelations = relations(expeditionChecklists, ({ one }) => ({
+export const vehicleChecklistsRelations = relations(vehicleChecklists, ({ one, many }) => ({
   vehicle: one(vehicles, {
-    fields: [expeditionChecklists.vehicleId],
+    fields: [vehicleChecklists.vehicleId],
     references: [vehicles.id],
+  }),
+  items: many(vehicleChecklistItems),
+}));
+
+export const vehicleChecklistItemsRelations = relations(vehicleChecklistItems, ({ one }) => ({
+  checklist: one(vehicleChecklists, {
+    fields: [vehicleChecklistItems.checklistId],
+    references: [vehicleChecklists.id],
   }),
 }));
 

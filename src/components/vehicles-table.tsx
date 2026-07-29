@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 import { useColumnOrder } from "@/hooks/use-column-order";
 import { VehicleDocumentsDialog } from "@/components/vehicle-documents-dialog";
 import { ServiceHistoryDialog } from "@/components/service-history-dialog";
+import { VehicleChecklistDialog } from "@/components/vehicle-checklist-dialog";
 import {
   Table,
   TableBody,
@@ -23,6 +24,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
 import {
   ServiceStatusBadge,
   DateExpiryBadge,
@@ -150,6 +152,15 @@ function VehicleDetailsDialog({ vehicle }: { vehicle: Vehicle }) {
               Long Range Fuel Tank
             </div>
             <BoolBadge value={vehicle.longRangeFuelTank ?? false} />
+          </div>
+          <div className="flex gap-2 pt-2">
+            <VehicleChecklistDialog
+              vehicleId={vehicle.id}
+              registrationNumber={vehicle.registrationNumber}
+            />
+            <Button variant="outline" size="sm" disabled>
+              Toolkit Checklist
+            </Button>
           </div>
         </div>
       </DialogContent>

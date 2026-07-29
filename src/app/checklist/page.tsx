@@ -1,7 +1,8 @@
 import { asc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { vehicles } from "@/db/schema";
-import { ExpeditionChecklistForm } from "@/components/expedition-checklist-form";
+import { Card, CardContent } from "@/components/ui/card";
+import { VehicleChecklistForm } from "@/components/vehicle-checklist-form";
 
 export const metadata = {
   title: "TWP Vehicle Checklist",
@@ -31,7 +32,11 @@ export default async function ChecklistPage() {
             Fill this out at the end of your expedition.
           </p>
         </div>
-        <ExpeditionChecklistForm vehicles={fleetVehicles} />
+        <Card>
+          <CardContent>
+            <VehicleChecklistForm vehicles={fleetVehicles} />
+          </CardContent>
+        </Card>
       </div>
     </div>
   );

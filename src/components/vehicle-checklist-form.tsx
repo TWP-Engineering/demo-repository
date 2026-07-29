@@ -1,0 +1,427 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import type { ReactNode } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import {
+  VEHICLE_CHECKLIST_SECTIONS,
+  TRAILER_FOLDER_SECTION,
+  checklistItemFieldName,
+  type ChecklistSectionDef,
+} from "@/lib/vehicle-checklist-items";
+import { submitVehicleChecklist } from "@/app/checklist/actions";
+
+export type VehicleOption = {
+  id: number;
+  registrationNumber: string;
+  callsign: string | null;
+};
+
+type ChecklistType = "Pre-Expedition" | "Post-Expedition";
+
+type ItemState = { checked: boolean; comment: string };
+
+const selectClassName =
+  "h-9 w-full min-w-0 rounded-md border border-input bg-transparent px-3 py-1 text-base shadow-xs transition-[color,box-shadow] outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 md:text-sm dark:bg-input/30";
+
+function todayIsoDate() {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function emptyItemStates(sections: ChecklistSectionDef[]): Record<string, ItemState> {
+  const states: Record<string, ItemState> = {};
+  for (const section of sections) {
+    for (const item of section.items) {
+      states[item.key] = { checked: false, comment: "" };
+    }
+  }
+  return states;
+}
+
+function Field({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="space-y-1">
+      <label className="text-muted-foreground text-xs">{label}</label>
+      {children}
+    </div>
+  );
+}
+
+function SectionHeader({ children }: { children: ReactNode }) {
+  return (
+    <div className="bg-muted rounded-md px-3 py-1.5 text-sm font-medium">
+      {children}
+    </div>
+  );
+}
+
+function ChecklistSection({
+  section,
+  itemStates,
+  onItemChange,
+  windshieldPhoto,
+  onWindshieldPhotoChange,
+}: {
+  section: ChecklistSectionDef;
+  itemStates: Record<string, ItemState>;
+  onItemChange: (key: string, state: ItemState) => void;
+  windshieldPhoto: File | null;
+  onWindshieldPhotoChange: (file: File | null) => void;
+}) {
+  return (
+    <div className="space-y-2">
+      <SectionHeader>{section.label}</SectionHeader>
+      <div className="space-y-3">
+        {section.items.map((item) => {
+          const state = itemStates[item.key] ?? { checked: false, comment: "" };
+          return (
+            <div key={item.key} className="space-y-1.5 border-b pb-2 last:border-0">
+              <div className="flex items-start gap-2">
+                <input
+                  type="checkbox"
+                  className="mt-0.5 size-4 shrink-0"
+                  checked={state.checked}
+                  onChange={(e) =>
+                    onItemChange(item.key, { ...state, checked: e.target.checked })
+                  }
+                />
+                <div className="flex-1 text-sm">
+                  {item.label}
+                  {item.note && (
+                    <span className="text-muted-foreground ml-1.5 text-xs">
+                      ({item.note})
+                    </span>
+                  )}
+                </div>
+              </div>
+              <Input
+                value={state.comment}
+                onChange={(e) =>
+                  onItemChange(item.key, { ...state, comment: e.target.value })
+                }
+                placeholder="Comments"
+                className="ml-6 w-[calc(100%-1.5rem)]"
+              />
+              {item.photo && (
+                <div className="ml-6">
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="block w-full text-xs"
+                    onChange={(e) =>
+                      onWindshieldPhotoChange(e.target.files?.[0] ?? null)
+                    }
+                  />
+                  {windshieldPhoto && (
+                    <p className="text-muted-foreground mt-1 text-xs">
+                      {windshieldPhoto.name}
+                    </p>
+                  )}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+export function VehicleChecklistForm({
+  vehicles,
+  vehicleId: fixedVehicleId,
+  onSubmitted,
+}: {
+  vehicles?: VehicleOption[];
+  vehicleId?: number;
+  onSubmitted?: () => void;
+}) {
+  const [step, setStep] = useState<1 | 2>(1);
+  const [isPending, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  const [submitted, setSubmitted] = useState(false);
+
+  const [selectedVehicleId, setSelectedVehicleId] = useState("");
+  const [driverName, setDriverName] = useState("");
+  const [tripName, setTripName] = useState("");
+  const [mileage, setMileage] = useState("");
+  const [checklistType, setChecklistType] = useState<ChecklistType>("Pre-Expedition");
+  const [date, setDate] = useState(todayIsoDate());
+
+  const [towingTrailer, setTowingTrailer] = useState(false);
+  const [itemStates, setItemStates] = useState<Record<string, ItemState>>(
+    emptyItemStates(VEHICLE_CHECKLIST_SECTIONS)
+  );
+  const [trailerItemStates, setTrailerItemStates] = useState<Record<string, ItemState>>(
+    emptyItemStates([TRAILER_FOLDER_SECTION])
+  );
+  const [windshieldPhoto, setWindshieldPhoto] = useState<File | null>(null);
+  const [damagesNotes, setDamagesNotes] = useState("");
+  const [signatureName, setSignatureName] = useState("");
+
+  function resetAll() {
+    setStep(1);
+    setSelectedVehicleId("");
+    setDriverName("");
+    setTripName("");
+    setMileage("");
+    setChecklistType("Pre-Expedition");
+    setDate(todayIsoDate());
+    setTowingTrailer(false);
+    setItemStates(emptyItemStates(VEHICLE_CHECKLIST_SECTIONS));
+    setTrailerItemStates(emptyItemStates([TRAILER_FOLDER_SECTION]));
+    setWindshieldPhoto(null);
+    setDamagesNotes("");
+    setSignatureName("");
+  }
+
+  function handleContinue() {
+    if (vehicles && !selectedVehicleId) {
+      setError("Choose a vehicle.");
+      return;
+    }
+    if (!driverName.trim()) {
+      setError("Enter the driver's name.");
+      return;
+    }
+    if (!tripName.trim()) {
+      setError("Enter the trip name.");
+      return;
+    }
+    if (mileage.trim() === "" || Number.isNaN(Number(mileage))) {
+      setError("Enter the current mileage.");
+      return;
+    }
+    setError(null);
+    setStep(2);
+  }
+
+  function handleSubmit() {
+    setError(null);
+
+    const vehicleId = fixedVehicleId ?? Number(selectedVehicleId);
+    if (!Number.isInteger(vehicleId)) {
+      setError("Choose a vehicle.");
+      return;
+    }
+
+    const formData = new FormData();
+    formData.set("vehicleId", String(vehicleId));
+    formData.set("driverName", driverName);
+    formData.set("tripName", tripName);
+    formData.set("checklistType", checklistType);
+    formData.set("mileage", mileage);
+    formData.set("checklistDate", date);
+    formData.set("towingTrailer", String(towingTrailer));
+    formData.set("damagesNotes", damagesNotes);
+    formData.set("signatureName", signatureName);
+
+    for (const [key, state] of Object.entries(itemStates)) {
+      if (state.checked) formData.set(checklistItemFieldName(key, "checked"), "on");
+      formData.set(checklistItemFieldName(key, "comment"), state.comment);
+    }
+    if (windshieldPhoto) {
+      formData.set(checklistItemFieldName("windshield_cracks", "photo"), windshieldPhoto);
+    }
+    if (towingTrailer) {
+      for (const [key, state] of Object.entries(trailerItemStates)) {
+        if (state.checked) formData.set(checklistItemFieldName(key, "checked"), "on");
+        formData.set(checklistItemFieldName(key, "comment"), state.comment);
+      }
+    }
+
+    startTransition(async () => {
+      try {
+        await submitVehicleChecklist(formData);
+        setSubmitted(true);
+        onSubmitted?.();
+      } catch (err) {
+        setError(
+          err instanceof Error ? err.message : "Something went wrong. Please try again."
+        );
+      }
+    });
+  }
+
+  if (submitted) {
+    return (
+      <div className="space-y-3 py-8 text-center">
+        <p className="text-lg font-medium">Checklist submitted</p>
+        <p className="text-muted-foreground text-sm">
+          Thanks — the fleet overview has been updated.
+        </p>
+        <Button
+          variant="outline"
+          onClick={() => {
+            setSubmitted(false);
+            resetAll();
+          }}
+        >
+          Submit another
+        </Button>
+      </div>
+    );
+  }
+
+  if (step === 1) {
+    return (
+      <div className="space-y-4">
+        {vehicles && (
+          <Field label="Vehicle registration">
+            <select
+              value={selectedVehicleId}
+              onChange={(e) => setSelectedVehicleId(e.target.value)}
+              className={selectClassName}
+            >
+              <option value="" disabled>
+                Select a vehicle
+              </option>
+              {vehicles.map((v) => (
+                <option key={v.id} value={v.id}>
+                  {v.registrationNumber}
+                  {v.callsign ? ` - ${v.callsign}` : ""}
+                </option>
+              ))}
+            </select>
+          </Field>
+        )}
+        <Field label="Driver Name">
+          <Input
+            value={driverName}
+            onChange={(e) => setDriverName(e.target.value)}
+            placeholder="Driver's name"
+          />
+        </Field>
+        <Field label="Trip Name">
+          <Input
+            value={tripName}
+            onChange={(e) => setTripName(e.target.value)}
+            placeholder="e.g. Middle Zambezi Expedition (Zim)"
+          />
+        </Field>
+        <Field label="Current Mileage">
+          <Input
+            type="number"
+            min={0}
+            value={mileage}
+            onChange={(e) => setMileage(e.target.value)}
+            placeholder="km"
+          />
+        </Field>
+        <Field label="Checklist Type">
+          <select
+            value={checklistType}
+            onChange={(e) => setChecklistType(e.target.value as ChecklistType)}
+            className={selectClassName}
+          >
+            <option value="Pre-Expedition">Pre-Expedition</option>
+            <option value="Post-Expedition">Post-Expedition</option>
+          </select>
+        </Field>
+        <Field label="Date">
+          <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+        </Field>
+
+        {error && <p className="text-destructive text-sm">{error}</p>}
+
+        <Button className="w-full" onClick={handleContinue}>
+          Continue
+        </Button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-5">
+      <div className="bg-muted space-y-1 rounded-md px-3 py-2 text-sm">
+        <p>
+          <span className="text-muted-foreground">Driver:</span> {driverName}
+        </p>
+        <p>
+          <span className="text-muted-foreground">Trip:</span> {tripName}
+        </p>
+        <p>
+          <span className="text-muted-foreground">Mileage:</span> {mileage} km
+        </p>
+        <p>
+          <span className="text-muted-foreground">Type:</span> {checklistType}
+        </p>
+        <p>
+          <span className="text-muted-foreground">Date:</span> {date}
+        </p>
+      </div>
+
+      {VEHICLE_CHECKLIST_SECTIONS.map((section) => (
+        <ChecklistSection
+          key={section.key}
+          section={section}
+          itemStates={itemStates}
+          onItemChange={(key, state) =>
+            setItemStates((prev) => ({ ...prev, [key]: state }))
+          }
+          windshieldPhoto={windshieldPhoto}
+          onWindshieldPhotoChange={setWindshieldPhoto}
+        />
+      ))}
+
+      <div className="flex items-center gap-2">
+        <input
+          type="checkbox"
+          className="size-4"
+          checked={towingTrailer}
+          onChange={(e) => setTowingTrailer(e.target.checked)}
+        />
+        <label className="text-sm">Towing a trailer?</label>
+      </div>
+
+      {towingTrailer && (
+        <ChecklistSection
+          section={TRAILER_FOLDER_SECTION}
+          itemStates={trailerItemStates}
+          onItemChange={(key, state) =>
+            setTrailerItemStates((prev) => ({ ...prev, [key]: state }))
+          }
+          windshieldPhoto={null}
+          onWindshieldPhotoChange={() => {}}
+        />
+      )}
+
+      <div className="space-y-2">
+        <SectionHeader>List any Vehicle Damages and/or Defects?</SectionHeader>
+        <p className="text-muted-foreground text-xs">
+          If multiple drivers for one vehicle, do a handover and sign.
+        </p>
+        <textarea
+          value={damagesNotes}
+          onChange={(e) => setDamagesNotes(e.target.value)}
+          rows={4}
+          className="border-input min-h-20 w-full rounded-md border bg-transparent px-3 py-2 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+        />
+      </div>
+
+      <Field label="Signature (type full name to confirm)">
+        <Input
+          value={signatureName}
+          onChange={(e) => setSignatureName(e.target.value)}
+          placeholder="Full name"
+        />
+      </Field>
+
+      {error && <p className="text-destructive text-sm">{error}</p>}
+
+      <div className="flex gap-2">
+        <Button variant="outline" className="flex-1" onClick={() => setStep(1)}>
+          Back
+        </Button>
+        <Button className="flex-1" onClick={handleSubmit} disabled={isPending}>
+          {isPending ? "Submitting..." : "Submit Checklist"}
+        </Button>
+      </div>
+    </div>
+  );
+}
