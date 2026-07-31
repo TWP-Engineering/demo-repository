@@ -1,4 +1,5 @@
 import { Badge } from "@/components/ui/badge";
+import { formatMonthYear } from "@/lib/utils";
 
 export function daysUntil(dateStr: string | null): number | null {
   if (!dateStr) return null;
@@ -52,18 +53,26 @@ export function ExpiryBadge({ expiry }: { expiry: string | null }) {
   return <Badge className="bg-emerald-600 text-white">Valid</Badge>;
 }
 
+// Background/text classes matching whatever color DateExpiryBadge would
+// render for this expiry - reused by the "Add New" trigger in the
+// Documents dialog so it visually tracks the License Disc column badge.
+export function expiryStatusClassName(expiry: string | null): string {
+  if (!expiry) return "bg-secondary text-secondary-foreground";
+  const days = daysUntil(expiry);
+  if (days != null && days < 0) return "bg-destructive text-white";
+  if (days != null && days <= 30) return "bg-orange-500 text-black";
+  return "bg-emerald-600 text-white";
+}
+
 export function DateExpiryBadge({ expiry }: { expiry: string | null }) {
   if (!expiry) {
     return <Badge variant="secondary">Unknown</Badge>;
   }
-  const days = daysUntil(expiry);
-  if (days != null && days < 0) {
-    return <Badge variant="destructive">{expiry}</Badge>;
-  }
-  if (days != null && days <= 30) {
-    return <Badge className="bg-orange-500 text-black">{expiry}</Badge>;
-  }
-  return <Badge className="bg-emerald-600 text-white">{expiry}</Badge>;
+  return (
+    <Badge className={expiryStatusClassName(expiry)}>
+      {formatMonthYear(expiry)}
+    </Badge>
+  );
 }
 
 export function BoolBadge({ value }: { value: boolean }) {

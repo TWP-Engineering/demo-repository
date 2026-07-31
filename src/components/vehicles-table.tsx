@@ -6,13 +6,15 @@ import type { InferSelectModel } from "drizzle-orm";
 import type { vehicles, vehicleDocuments, serviceLogs } from "@/db/schema";
 import { cn } from "@/lib/utils";
 import { useColumnOrder } from "@/hooks/use-column-order";
+import { SortableColumnHead } from "@/components/sortable-column-head";
 import { VehicleDocumentsDialog } from "@/components/vehicle-documents-dialog";
 import { ServiceHistoryDialog } from "@/components/service-history-dialog";
-import { VehicleChecklistDialog } from "@/components/vehicle-checklist-dialog";
-import { LicenseDiscDialog } from "@/components/license-disc-dialog";
+import { TyresDialog } from "@/components/tyres-dialog";
+import { ArchiveAssetButton } from "@/components/archive-asset-button";
 import {
   ChecklistHistoryDialog,
   type ChecklistWithItems,
+  type ToolkitChecklistWithItems,
 } from "@/components/checklist-history-dialog";
 import {
   Table,
@@ -22,15 +24,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import {
-  Dialog,
-  DialogTrigger,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import { Button } from "@/components/ui/button";
-import { ServiceStatusBadge, BoolBadge } from "@/components/fleet-badges";
+import { ServiceStatusBadge, DateExpiryBadge } from "@/components/fleet-badges";
 
 type Vehicle = InferSelectModel<typeof vehicles>;
 type VehicleDocument = InferSelectModel<typeof vehicleDocuments>;
@@ -47,8 +41,7 @@ type ColumnKey =
   | "tyres"
   | "driver"
   | "licenseDisc"
-  | "location"
-  | "notes";
+  | "location";
 
 const COLUMN_LABELS: Record<ColumnKey, string> = {
   callsign: "Callsign",
@@ -62,10 +55,13 @@ const COLUMN_LABELS: Record<ColumnKey, string> = {
   driver: "Latest Driver",
   licenseDisc: "License Disc",
   location: "Location",
-  notes: "Checklist Notes",
 };
 
 const RIGHT_ALIGNED_COLUMNS = new Set<ColumnKey>(["mileage"]);
+
+// Temporarily hidden from the fleet overview - not ready for daily use yet,
+// keep the column definition and data wiring intact for when it resumes.
+const HIDDEN_COLUMNS = new Set<ColumnKey>(["tyres"]);
 
 const DEFAULT_COLUMN_ORDER = Object.keys(COLUMN_LABELS) as ColumnKey[];
 
@@ -78,19 +74,21 @@ function renderCell(
   serviceLogsByVehicle: Map<number, ServiceLog[]>,
   trailers: Vehicle[],
   checklistsByVehicle: Map<number, ChecklistWithItems[]>,
+  toolkitChecklistsByVehicle: Map<number, ToolkitChecklistWithItems[]>,
   vehicleRegById: Map<number, string>
 ) {
   switch (key) {
     case "callsign":
       return vehicle.callsign ?? "—";
     case "registration":
-      return <VehicleDetailsDialog vehicle={vehicle} trailers={trailers} />;
+      return <VehicleDetailsDialog vehicle={vehicle} />;
     case "documents":
       return (
         <VehicleDocumentsDialog
           vehicleId={vehicle.id}
           registrationNumber={vehicle.registrationNumber}
           documents={documentsByVehicle.get(vehicle.id) ?? []}
+          licenseDiscExpiry={vehicle.licenseDiscExpiry}
         />
       );
     case "serviceHistory":
@@ -111,128 +109,52 @@ function renderCell(
         />
       );
     case "tyres":
-      return vehicle.tyresReplacedNote ?? "—";
+      return (
+        <TyresDialog
+          vehicleId={vehicle.id}
+          registrationNumber={vehicle.registrationNumber}
+          frontTyreCondition={vehicle.frontTyreCondition}
+          frontTyreType={vehicle.frontTyreType}
+          frontTyreBrand={vehicle.frontTyreBrand}
+          frontTyresChangedDate={vehicle.frontTyresChangedDate}
+          rearTyreCondition={vehicle.rearTyreCondition}
+          rearTyreType={vehicle.rearTyreType}
+          rearTyreBrand={vehicle.rearTyreBrand}
+          rearTyresChangedDate={vehicle.rearTyresChangedDate}
+          legacyNote={vehicle.tyresReplacedNote}
+        />
+      );
     case "driver":
       return vehicle.landSupportName ?? "—";
     case "licenseDisc":
-      return (
-        <LicenseDiscDialog
-          vehicleId={vehicle.id}
-          registrationNumber={vehicle.registrationNumber}
-          expiry={vehicle.licenseDiscExpiry}
-        />
-      );
+      return <DateExpiryBadge expiry={vehicle.licenseDiscExpiry} />;
     case "location":
       return vehicle.currentLocation ?? "—";
-    case "notes":
-      return vehicle.checklistNotes ?? "—";
     case "checklistHistory":
       return (
         <ChecklistHistoryDialog
+          vehicleId={vehicle.id}
           registrationNumber={vehicle.registrationNumber}
           checklists={checklistsByVehicle.get(vehicle.id) ?? []}
+          toolkitChecklists={toolkitChecklistsByVehicle.get(vehicle.id) ?? []}
           vehicleRegById={vehicleRegById}
+          trailers={trailers}
         />
       );
   }
 }
 
-function VehicleDetailsDialog({
-  vehicle,
-  trailers,
-}: {
-  vehicle: Vehicle;
-  trailers: Vehicle[];
-}) {
-  return (
-    <Dialog>
-      <DialogTrigger asChild>
-        <button className="cursor-pointer underline-offset-4 hover:underline">
-          {vehicle.registrationNumber}
-        </button>
-      </DialogTrigger>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{vehicle.registrationNumber}</DialogTitle>
-        </DialogHeader>
-        <div className="space-y-3 text-sm">
-          <div>
-            <div className="text-muted-foreground text-xs">Make / Model</div>
-            <div>{vehicle.makeModel}</div>
-          </div>
-          <div>
-            <div className="text-muted-foreground text-xs">Insurance</div>
-            <div>{vehicle.insuranceProvider ?? "—"}</div>
-            {vehicle.insuranceDetails && (
-              <div className="text-muted-foreground text-xs">
-                {vehicle.insuranceDetails}
-              </div>
-            )}
-          </div>
-          <div>
-            <div className="text-muted-foreground text-xs">Master Key</div>
-            <div>{vehicle.masterKeyTag ?? "—"}</div>
-          </div>
-          <div>
-            <div className="text-muted-foreground text-xs">
-              Long Range Fuel Tank
-            </div>
-            <BoolBadge value={vehicle.longRangeFuelTank ?? false} />
-          </div>
-          <div className="flex gap-2 pt-2">
-            <VehicleChecklistDialog
-              vehicleId={vehicle.id}
-              registrationNumber={vehicle.registrationNumber}
-              trailers={trailers}
-            />
-            <Button variant="outline" size="sm" disabled>
-              Toolkit Checklist
-            </Button>
-          </div>
-        </div>
-      </DialogContent>
-    </Dialog>
-  );
-}
+function VehicleDetailsDialog({ vehicle }: { vehicle: Vehicle }) {
+  const tooltip = [
+    `Engine: ${vehicle.engine ?? "—"}`,
+    `Color: ${vehicle.color ?? "—"}`,
+    `Insurance: ${vehicle.insuranceProvider ?? "—"}${vehicle.insuranceDetails ? ` (${vehicle.insuranceDetails})` : ""}`,
+    `Master Key: ${vehicle.masterKeyTag ?? "—"}`,
+    `Long Range Fuel Tank: ${vehicle.longRangeFuelTank ? "Yes" : "No"}`,
+  ].join("\n");
 
-function SortableColumnHead({
-  columnKey,
-  draggingKey,
-  onDragStateChange,
-  onReorder,
-}: {
-  columnKey: ColumnKey;
-  draggingKey: ColumnKey | null;
-  onDragStateChange: (key: ColumnKey | null) => void;
-  onReorder: (from: ColumnKey, to: ColumnKey) => void;
-}) {
   return (
-    <TableHead
-      draggable
-      onDragStart={(e) => {
-        e.dataTransfer.setData("text/plain", columnKey);
-        e.dataTransfer.effectAllowed = "move";
-        onDragStateChange(columnKey);
-      }}
-      onDragEnd={() => onDragStateChange(null)}
-      onDragOver={(e) => e.preventDefault()}
-      onDrop={(e) => {
-        e.preventDefault();
-        const from = e.dataTransfer.getData("text/plain") as ColumnKey;
-        onReorder(from, columnKey);
-        onDragStateChange(null);
-      }}
-      className={cn(
-        "cursor-grab select-none active:cursor-grabbing",
-        RIGHT_ALIGNED_COLUMNS.has(columnKey) && "text-right",
-        draggingKey === columnKey && "opacity-40"
-      )}
-    >
-      <span className="inline-flex items-center gap-1">
-        <GripVertical className="text-muted-foreground size-3.5 shrink-0" />
-        {COLUMN_LABELS[columnKey]}
-      </span>
-    </TableHead>
+    <span title={tooltip}>{vehicle.registrationNumber}</span>
   );
 }
 
@@ -242,6 +164,7 @@ export function VehiclesTable({
   documentsByVehicle,
   serviceLogsByVehicle,
   checklistsByVehicle,
+  toolkitChecklistsByVehicle,
   vehicleRegById,
 }: {
   vehicles: Vehicle[];
@@ -249,12 +172,14 @@ export function VehiclesTable({
   documentsByVehicle: Map<number, VehicleDocument[]>;
   serviceLogsByVehicle: Map<number, ServiceLog[]>;
   checklistsByVehicle: Map<number, ChecklistWithItems[]>;
+  toolkitChecklistsByVehicle: Map<number, ToolkitChecklistWithItems[]>;
   vehicleRegById: Map<number, string>;
 }) {
-  const { order, moveColumn } = useColumnOrder(
+  const { order: fullOrder, moveColumn } = useColumnOrder(
     COLUMN_ORDER_STORAGE_KEY,
     DEFAULT_COLUMN_ORDER
   );
+  const order = fullOrder.filter((columnKey) => !HIDDEN_COLUMNS.has(columnKey));
   const [draggingKey, setDraggingKey] = useState<ColumnKey | null>(null);
 
   if (vehicles.length === 0) {
@@ -277,8 +202,25 @@ export function VehiclesTable({
                 draggingKey={draggingKey}
                 onDragStateChange={setDraggingKey}
                 onReorder={moveColumn}
-              />
+                alignRight={RIGHT_ALIGNED_COLUMNS.has(columnKey)}
+              >
+                {columnKey === "tyres" ? (
+                  <div className="flex divide-x">
+                    <span className="flex flex-1 items-center gap-1 px-1">
+                      <GripVertical className="text-muted-foreground size-3.5 shrink-0" />
+                      Front Tyres
+                    </span>
+                    <span className="flex-1 px-1">Rear Tyres</span>
+                  </div>
+                ) : (
+                  <span className="inline-flex items-center gap-1">
+                    <GripVertical className="text-muted-foreground size-3.5 shrink-0" />
+                    {COLUMN_LABELS[columnKey]}
+                  </span>
+                )}
+              </SortableColumnHead>
             ))}
+            <TableHead></TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -299,10 +241,17 @@ export function VehiclesTable({
                     serviceLogsByVehicle,
                     trailers,
                     checklistsByVehicle,
+                    toolkitChecklistsByVehicle,
                     vehicleRegById
                   )}
                 </TableCell>
               ))}
+              <TableCell>
+                <ArchiveAssetButton
+                  vehicleId={v.id}
+                  registrationNumber={v.registrationNumber}
+                />
+              </TableCell>
             </TableRow>
           ))}
         </TableBody>

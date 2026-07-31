@@ -1,0 +1,1 @@
+ALTER TABLE "toolkit_checklists" ADD COLUMN "notes" text;

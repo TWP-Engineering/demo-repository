@@ -6,12 +6,115 @@ import { eq } from "drizzle-orm";
 import { PutObjectCommand } from "@aws-sdk/client-s3";
 import { auth } from "@/lib/auth";
 import { db } from "@/db";
-import { vehicleDocuments, documentTypeEnum, serviceLogs, vehicles } from "@/db/schema";
+import { vehicleDocuments, documentTypeEnum, serviceLogs, vehicles, assetTypeEnum } from "@/db/schema";
 import { s3, S3_BUCKET } from "@/lib/s3";
 import { recordMileageAndRefreshVehicle } from "@/lib/mileage";
+import { TYRE_LOCATION_OPTIONS } from "@/lib/tyres";
 
 function slugify(value: string): string {
   return value.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
+}
+
+export async function addFleetAsset(formData: FormData) {
+  const session = await auth.api.getSession({ headers: await headers() });
+  if (!session) {
+    throw new Error("Not authenticated.");
+  }
+
+  const assetType = formData.get("assetType");
+  const registrationNumber = formData.get("registrationNumber");
+  const primaryDescription = formData.get("makeModel");
+  const callsign = formData.get("callsign");
+
+  if (
+    typeof assetType !== "string" ||
+    !(assetTypeEnum.enumValues as readonly string[]).includes(assetType)
+  ) {
+    throw new Error("Invalid asset type.");
+  }
+  if (typeof registrationNumber !== "string" || !registrationNumber.trim()) {
+    throw new Error("Enter a registration number.");
+  }
+  if (typeof primaryDescription !== "string" || !primaryDescription.trim()) {
+    throw new Error(
+      assetType === "Vehicle" ? "Enter a make/model." : "Enter a purpose."
+    );
+  }
+
+  const values =
+    assetType === "Trailer"
+      ? {
+          assetType: "Trailer" as const,
+          registrationNumber: registrationNumber.trim(),
+          makeModel: primaryDescription.trim(),
+          equipment: primaryDescription.trim(),
+        }
+      : {
+          assetType: "Vehicle" as const,
+          registrationNumber: registrationNumber.trim(),
+          makeModel: primaryDescription.trim(),
+          callsign:
+            typeof callsign === "string" && callsign.trim()
+              ? callsign.trim()
+              : null,
+        };
+
+  try {
+    await db.insert(vehicles).values(values);
+  } catch (err) {
+    if (
+      err instanceof Error &&
+      "cause" in err &&
+      typeof err.cause === "object" &&
+      err.cause !== null &&
+      "code" in err.cause &&
+      err.cause.code === "23505"
+    ) {
+      throw new Error(
+        "A vehicle or trailer with that registration number or callsign already exists."
+      );
+    }
+    throw err;
+  }
+
+  revalidatePath("/dashboard");
+  revalidatePath("/checklist");
+}
+
+export async function archiveFleetAsset(vehicleId: number) {
+  const session = await auth.api.getSession({ headers: await headers() });
+  if (!session) {
+    throw new Error("Not authenticated.");
+  }
+  if (!Number.isInteger(vehicleId)) {
+    throw new Error("Invalid vehicle.");
+  }
+
+  await db
+    .update(vehicles)
+    .set({ archivedAt: new Date(), updatedAt: new Date() })
+    .where(eq(vehicles.id, vehicleId));
+
+  revalidatePath("/dashboard");
+  revalidatePath("/checklist");
+}
+
+export async function restoreFleetAsset(vehicleId: number) {
+  const session = await auth.api.getSession({ headers: await headers() });
+  if (!session) {
+    throw new Error("Not authenticated.");
+  }
+  if (!Number.isInteger(vehicleId)) {
+    throw new Error("Invalid vehicle.");
+  }
+
+  await db
+    .update(vehicles)
+    .set({ archivedAt: null, updatedAt: new Date() })
+    .where(eq(vehicles.id, vehicleId));
+
+  revalidatePath("/dashboard");
+  revalidatePath("/checklist");
 }
 
 export async function uploadVehicleDocument(formData: FormData) {
@@ -122,6 +225,64 @@ export async function updateLicenseDisc(formData: FormData) {
       .set({ licenseDiscExpiry: expiryDate, updatedAt: new Date() })
       .where(eq(vehicles.id, vehicleId));
   });
+
+  revalidatePath("/dashboard");
+}
+
+export async function updateTyres(formData: FormData) {
+  const session = await auth.api.getSession({ headers: await headers() });
+  if (!session) {
+    throw new Error("Not authenticated.");
+  }
+
+  const vehicleId = Number(formData.get("vehicleId"));
+  const tyreLocation = formData.get("tyreLocation");
+  const tyreCondition = formData.get("tyreCondition");
+  const tyreType = formData.get("tyreType");
+  const tyreBrand = formData.get("tyreBrand");
+
+  if (!Number.isInteger(vehicleId)) {
+    throw new Error("Invalid vehicle.");
+  }
+  if (
+    typeof tyreLocation !== "string" ||
+    !TYRE_LOCATION_OPTIONS.includes(tyreLocation as (typeof TYRE_LOCATION_OPTIONS)[number])
+  ) {
+    throw new Error("Select the tyre location.");
+  }
+  if (typeof tyreCondition !== "string" || !tyreCondition.trim()) {
+    throw new Error("Select the tyre condition.");
+  }
+  if (typeof tyreType !== "string" || !tyreType.trim()) {
+    throw new Error("Enter the tyre type.");
+  }
+  if (typeof tyreBrand !== "string" || !tyreBrand.trim()) {
+    throw new Error("Enter the tyre brand.");
+  }
+
+  const today = new Date().toISOString().slice(0, 10);
+  const values = {
+    condition: tyreCondition.trim(),
+    type: tyreType.trim(),
+    brand: tyreBrand.trim(),
+    date: today,
+  };
+
+  const updateSet: Partial<typeof vehicles.$inferInsert> = { updatedAt: new Date() };
+  if (tyreLocation === "Front" || tyreLocation === "All") {
+    updateSet.frontTyreCondition = values.condition;
+    updateSet.frontTyreType = values.type;
+    updateSet.frontTyreBrand = values.brand;
+    updateSet.frontTyresChangedDate = values.date;
+  }
+  if (tyreLocation === "Rear" || tyreLocation === "All") {
+    updateSet.rearTyreCondition = values.condition;
+    updateSet.rearTyreType = values.type;
+    updateSet.rearTyreBrand = values.brand;
+    updateSet.rearTyresChangedDate = values.date;
+  }
+
+  await db.update(vehicles).set(updateSet).where(eq(vehicles.id, vehicleId));
 
   revalidatePath("/dashboard");
 }

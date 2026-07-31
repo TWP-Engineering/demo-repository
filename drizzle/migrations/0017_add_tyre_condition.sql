@@ -1,0 +1,1 @@
+ALTER TABLE "vehicles" ADD COLUMN "tyre_condition" text;

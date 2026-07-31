@@ -16,6 +16,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { uploadVehicleDocument } from "@/app/(protected)/dashboard/actions";
+import { LicenseDiscDialog } from "@/components/license-disc-dialog";
+import { expiryStatusClassName } from "@/components/fleet-badges";
 
 type VehicleDocument = InferSelectModel<typeof vehicleDocuments>;
 
@@ -93,14 +95,64 @@ function DocumentRow({
   );
 }
 
+function LicenseDiscRow({
+  vehicleId,
+  registrationNumber,
+  existing,
+  expiry,
+}: {
+  vehicleId: number;
+  registrationNumber: string;
+  existing: VehicleDocument | undefined;
+  expiry: string | null;
+}) {
+  return (
+    <div className="flex items-center justify-between gap-3 border-b py-2 last:border-0">
+      <div className="min-w-0">
+        <div className="text-sm font-medium">License Disc</div>
+        {existing ? (
+          <a
+            href={`/api/documents/${existing.id}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-muted-foreground block truncate text-xs underline-offset-4 hover:underline"
+          >
+            {existing.fileName}
+          </a>
+        ) : (
+          <div className="text-muted-foreground text-xs">Not uploaded</div>
+        )}
+      </div>
+      <div className="shrink-0">
+        <LicenseDiscDialog
+          vehicleId={vehicleId}
+          registrationNumber={registrationNumber}
+          expiry={expiry}
+          trigger={
+            <Button
+              variant="outline"
+              size="sm"
+              className={cn(expiryStatusClassName(expiry), "border-transparent hover:opacity-90")}
+            >
+              Add New
+            </Button>
+          }
+        />
+      </div>
+    </div>
+  );
+}
+
 export function VehicleDocumentsDialog({
   vehicleId,
   registrationNumber,
   documents,
+  licenseDiscExpiry,
 }: {
   vehicleId: number;
   registrationNumber: string;
   documents: VehicleDocument[];
+  licenseDiscExpiry: string | null;
 }) {
   const documentsByType = new Map(documents.map((d) => [d.documentType, d]));
   const total = documentTypeEnum.enumValues.length;
@@ -124,14 +176,24 @@ export function VehicleDocumentsDialog({
           <DialogTitle>{registrationNumber} - Documents</DialogTitle>
         </DialogHeader>
         <div>
-          {documentTypeEnum.enumValues.map((documentType) => (
-            <DocumentRow
-              key={documentType}
-              vehicleId={vehicleId}
-              documentType={documentType}
-              existing={documentsByType.get(documentType)}
-            />
-          ))}
+          {documentTypeEnum.enumValues.map((documentType) =>
+            documentType === "License Disc" ? (
+              <LicenseDiscRow
+                key={documentType}
+                vehicleId={vehicleId}
+                registrationNumber={registrationNumber}
+                existing={documentsByType.get(documentType)}
+                expiry={licenseDiscExpiry}
+              />
+            ) : (
+              <DocumentRow
+                key={documentType}
+                vehicleId={vehicleId}
+                documentType={documentType}
+                existing={documentsByType.get(documentType)}
+              />
+            )
+          )}
         </div>
       </DialogContent>
     </Dialog>

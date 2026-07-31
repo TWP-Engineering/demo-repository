@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import type { ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -11,17 +12,18 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { DateExpiryBadge } from "@/components/fleet-badges";
 import { updateLicenseDisc } from "@/app/(protected)/dashboard/actions";
 
 export function LicenseDiscDialog({
   vehicleId,
   registrationNumber,
   expiry,
+  trigger,
 }: {
   vehicleId: number;
   registrationNumber: string;
   expiry: string | null;
+  trigger: ReactNode;
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -70,11 +72,7 @@ export function LicenseDiscDialog({
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogTrigger asChild>
-        <button className="cursor-pointer">
-          <DateExpiryBadge expiry={expiry} />
-        </button>
-      </DialogTrigger>
+      <DialogTrigger asChild>{trigger}</DialogTrigger>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{registrationNumber} - License Disc</DialogTitle>

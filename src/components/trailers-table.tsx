@@ -1,5 +1,15 @@
+"use client";
+
+import { useState } from "react";
+import { GripVertical } from "lucide-react";
 import type { InferSelectModel } from "drizzle-orm";
-import type { vehicles } from "@/db/schema";
+import type { vehicles, vehicleDocuments } from "@/db/schema";
+import { cn } from "@/lib/utils";
+import { useColumnOrder } from "@/hooks/use-column-order";
+import { SortableColumnHead } from "@/components/sortable-column-head";
+import { VehicleDocumentsDialog } from "@/components/vehicle-documents-dialog";
+import { ExpiryBadge, BoolBadge, DateExpiryBadge } from "@/components/fleet-badges";
+import { ArchiveAssetButton } from "@/components/archive-asset-button";
 import {
   Table,
   TableBody,
@@ -8,12 +18,80 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { ExpiryBadge, BoolBadge } from "@/components/fleet-badges";
-import { LicenseDiscDialog } from "@/components/license-disc-dialog";
 
 type Vehicle = InferSelectModel<typeof vehicles>;
+type VehicleDocument = InferSelectModel<typeof vehicleDocuments>;
 
-export function TrailersTable({ trailers }: { trailers: Vehicle[] }) {
+type ColumnKey =
+  | "registration"
+  | "purpose"
+  | "documents"
+  | "location"
+  | "licenseDisc"
+  | "aaCarnet"
+  | "insurance"
+  | "policeClearance";
+
+const COLUMN_LABELS: Record<ColumnKey, string> = {
+  registration: "Registration",
+  purpose: "Purpose",
+  documents: "Documents",
+  location: "Location",
+  licenseDisc: "License Disc",
+  aaCarnet: "AA Carnet",
+  insurance: "Insurance",
+  policeClearance: "Police Clearance",
+};
+
+const DEFAULT_COLUMN_ORDER = Object.keys(COLUMN_LABELS) as ColumnKey[];
+
+const COLUMN_ORDER_STORAGE_KEY = "trailers-table-column-order";
+
+function renderCell(
+  key: ColumnKey,
+  trailer: Vehicle,
+  documentsByVehicle: Map<number, VehicleDocument[]>
+) {
+  switch (key) {
+    case "registration":
+      return trailer.registrationNumber;
+    case "purpose":
+      return trailer.equipment ?? "—";
+    case "documents":
+      return (
+        <VehicleDocumentsDialog
+          vehicleId={trailer.id}
+          registrationNumber={trailer.registrationNumber}
+          documents={documentsByVehicle.get(trailer.id) ?? []}
+          licenseDiscExpiry={trailer.licenseDiscExpiry}
+        />
+      );
+    case "location":
+      return trailer.currentLocation ?? "—";
+    case "licenseDisc":
+      return <DateExpiryBadge expiry={trailer.licenseDiscExpiry} />;
+    case "aaCarnet":
+      return <ExpiryBadge expiry={trailer.aaCarnetExpiry} />;
+    case "insurance":
+      return trailer.insuranceDetails ?? "—";
+    case "policeClearance":
+      return <BoolBadge value={trailer.policeClearance ?? false} />;
+  }
+}
+
+export function TrailersTable({
+  trailers,
+  documentsByVehicle,
+}: {
+  trailers: Vehicle[];
+  documentsByVehicle: Map<number, VehicleDocument[]>;
+}) {
+  const { order, moveColumn } = useColumnOrder(
+    COLUMN_ORDER_STORAGE_KEY,
+    DEFAULT_COLUMN_ORDER
+  );
+  const [draggingKey, setDraggingKey] = useState<ColumnKey | null>(null);
+
   if (trailers.length === 0) {
     return (
       <p className="text-muted-foreground py-8 text-center text-sm">
@@ -26,39 +104,40 @@ export function TrailersTable({ trailers }: { trailers: Vehicle[] }) {
     <Table>
       <TableHeader>
         <TableRow>
-          <TableHead>Registration</TableHead>
-          <TableHead>Purpose</TableHead>
-          <TableHead>Location</TableHead>
-          <TableHead>License Disc</TableHead>
-          <TableHead>AA Carnet</TableHead>
-          <TableHead>Insurance</TableHead>
-          <TableHead>Police Clearance</TableHead>
-          <TableHead>Notes</TableHead>
+          {order.map((columnKey) => (
+            <SortableColumnHead
+              key={columnKey}
+              columnKey={columnKey}
+              draggingKey={draggingKey}
+              onDragStateChange={setDraggingKey}
+              onReorder={moveColumn}
+            >
+              <span className="inline-flex items-center gap-1">
+                <GripVertical className="text-muted-foreground size-3.5 shrink-0" />
+                {COLUMN_LABELS[columnKey]}
+              </span>
+            </SortableColumnHead>
+          ))}
+          <TableHead></TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
         {trailers.map((t) => (
           <TableRow key={t.id}>
-            <TableCell className="font-medium">
-              {t.registrationNumber}
-            </TableCell>
-            <TableCell>{t.equipment ?? "—"}</TableCell>
-            <TableCell>{t.currentLocation ?? "—"}</TableCell>
+            {order.map((columnKey) => (
+              <TableCell
+                key={columnKey}
+                className={cn(columnKey === "registration" && "font-medium")}
+              >
+                {renderCell(columnKey, t, documentsByVehicle)}
+              </TableCell>
+            ))}
             <TableCell>
-              <LicenseDiscDialog
+              <ArchiveAssetButton
                 vehicleId={t.id}
                 registrationNumber={t.registrationNumber}
-                expiry={t.licenseDiscExpiry}
               />
             </TableCell>
-            <TableCell>
-              <ExpiryBadge expiry={t.aaCarnetExpiry} />
-            </TableCell>
-            <TableCell>{t.insuranceDetails ?? "—"}</TableCell>
-            <TableCell>
-              <BoolBadge value={t.policeClearance ?? false} />
-            </TableCell>
-            <TableCell>{t.generalNotes ?? "—"}</TableCell>
           </TableRow>
         ))}
       </TableBody>

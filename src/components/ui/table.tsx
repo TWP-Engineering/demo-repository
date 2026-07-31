@@ -6,13 +6,16 @@ import { cn } from "@/lib/utils"
 
 function Table({ className, ...props }: React.ComponentProps<"table">) {
   return (
+    // Flipped vertically so the native horizontal scrollbar renders above
+    // the column headers instead of below the last row; the table itself
+    // is flipped back so its content still reads top-to-bottom normally.
     <div
       data-slot="table-container"
-      className="relative w-full overflow-x-auto"
+      className="relative w-full overflow-x-auto [transform:rotateX(180deg)]"
     >
       <table
         data-slot="table"
-        className={cn("w-full caption-bottom text-sm", className)}
+        className={cn("w-full caption-bottom text-sm [transform:rotateX(180deg)]", className)}
         {...props}
       />
     </div>

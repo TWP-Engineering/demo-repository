@@ -6,11 +6,17 @@ import {
   serviceLogs,
   vehicleChecklists,
   vehicleChecklistItems,
+  toolkitChecklists,
+  toolkitChecklistItems,
 } from "@/db/schema";
 import { asc, desc } from "drizzle-orm";
-import type { ChecklistWithItems } from "@/components/checklist-history-dialog";
+import type {
+  ChecklistWithItems,
+  ToolkitChecklistWithItems,
+} from "@/components/checklist-history-dialog";
 import {
   Card,
+  CardAction,
   CardContent,
   CardHeader,
   CardTitle,
@@ -18,6 +24,8 @@ import {
 import { daysUntil } from "@/components/fleet-badges";
 import { VehiclesTable } from "@/components/vehicles-table";
 import { TrailersTable } from "@/components/trailers-table";
+import { AddFleetAssetDialog } from "@/components/add-fleet-asset-dialog";
+import { ArchivedFleetDialog } from "@/components/archived-fleet-dialog";
 
 export default async function DashboardPage() {
   const fleet = await db.select().from(vehicles).orderBy(asc(vehicles.id));
@@ -58,10 +66,30 @@ export default async function DashboardPage() {
     list.push({ ...checklist, items: itemsByChecklistId.get(checklist.id) ?? [] });
     checklistsByVehicle.set(checklist.vehicleId, list);
   }
+  const toolkitChecklistRows = await db
+    .select()
+    .from(toolkitChecklists)
+    .orderBy(desc(toolkitChecklists.checklistDate), desc(toolkitChecklists.id));
+  const toolkitItemRows = await db.select().from(toolkitChecklistItems);
+  const toolkitItemsByChecklistId = new Map<number, (typeof toolkitItemRows)[number][]>();
+  for (const item of toolkitItemRows) {
+    const list = toolkitItemsByChecklistId.get(item.checklistId) ?? [];
+    list.push(item);
+    toolkitItemsByChecklistId.set(item.checklistId, list);
+  }
+  const toolkitChecklistsByVehicle = new Map<number, ToolkitChecklistWithItems[]>();
+  for (const checklist of toolkitChecklistRows) {
+    const list = toolkitChecklistsByVehicle.get(checklist.vehicleId) ?? [];
+    list.push({ ...checklist, items: toolkitItemsByChecklistId.get(checklist.id) ?? [] });
+    toolkitChecklistsByVehicle.set(checklist.vehicleId, list);
+  }
+
   const vehicleRegById = new Map(fleet.map((v) => [v.id, v.registrationNumber]));
 
-  const fleetVehicles = fleet.filter((v) => v.assetType === "Vehicle");
-  const trailers = fleet.filter((v) => v.assetType === "Trailer");
+  const activeFleet = fleet.filter((v) => !v.archivedAt);
+  const archivedFleet = fleet.filter((v) => v.archivedAt);
+  const fleetVehicles = activeFleet.filter((v) => v.assetType === "Vehicle");
+  const trailers = activeFleet.filter((v) => v.assetType === "Trailer");
 
   const overdueCount = fleetVehicles.filter(
     (v) =>
@@ -69,7 +97,7 @@ export default async function DashboardPage() {
       v.nextServiceDueMileage - v.currentMileage <= 0
   ).length;
 
-  const expiringDiscCount = fleet.filter((v) => {
+  const expiringDiscCount = activeFleet.filter((v) => {
     const days = daysUntil(v.licenseDiscExpiry);
     return days != null && days <= 30;
   }).length;
@@ -77,22 +105,25 @@ export default async function DashboardPage() {
   return (
     <div className="min-h-screen p-6 md:p-10">
       <div className="mx-auto max-w-6xl space-y-6">
-        <div className="flex items-center gap-3">
-          <Image
-            src="/twp-fleet-overview-vehicle.png"
-            alt=""
-            width={110}
-            height={43}
-            className="shrink-0"
-          />
-          <div>
-            <h1 className="text-2xl font-semibold tracking-tight">
-              Fleet Overview
-            </h1>
-            <p className="text-muted-foreground text-sm">
-              The Wilderness Project Logistics Dashboard
-            </p>
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <Image
+              src="/twp-fleet-overview-vehicle.png"
+              alt=""
+              width={110}
+              height={43}
+              className="shrink-0"
+            />
+            <div>
+              <h1 className="text-2xl font-semibold tracking-tight">
+                Fleet Overview
+              </h1>
+              <p className="text-muted-foreground text-sm">
+                The Wilderness Project Logistics Dashboard
+              </p>
+            </div>
           </div>
+          <ArchivedFleetDialog archived={archivedFleet} />
         </div>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
@@ -147,6 +178,9 @@ export default async function DashboardPage() {
         <Card>
           <CardHeader>
             <CardTitle>Vehicles</CardTitle>
+            <CardAction>
+              <AddFleetAssetDialog assetType="Vehicle" />
+            </CardAction>
           </CardHeader>
           <CardContent>
             <VehiclesTable
@@ -155,6 +189,7 @@ export default async function DashboardPage() {
               documentsByVehicle={documentsByVehicle}
               serviceLogsByVehicle={serviceLogsByVehicle}
               checklistsByVehicle={checklistsByVehicle}
+              toolkitChecklistsByVehicle={toolkitChecklistsByVehicle}
               vehicleRegById={vehicleRegById}
             />
           </CardContent>
@@ -163,9 +198,15 @@ export default async function DashboardPage() {
         <Card>
           <CardHeader>
             <CardTitle>Trailers</CardTitle>
+            <CardAction>
+              <AddFleetAssetDialog assetType="Trailer" />
+            </CardAction>
           </CardHeader>
           <CardContent>
-            <TrailersTable trailers={trailers} />
+            <TrailersTable
+              trailers={trailers}
+              documentsByVehicle={documentsByVehicle}
+            />
           </CardContent>
         </Card>
       </div>

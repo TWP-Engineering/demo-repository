@@ -4,7 +4,14 @@ import { revalidatePath } from "next/cache";
 import { eq } from "drizzle-orm";
 import { PutObjectCommand } from "@aws-sdk/client-s3";
 import { db } from "@/db";
-import { vehicleChecklists, vehicleChecklistItems, vehicles, checklistTypeEnum } from "@/db/schema";
+import {
+  vehicleChecklists,
+  vehicleChecklistItems,
+  toolkitChecklists,
+  toolkitChecklistItems,
+  vehicles,
+  checklistTypeEnum,
+} from "@/db/schema";
 import { recordMileageAndRefreshVehicle } from "@/lib/mileage";
 import { s3, S3_BUCKET } from "@/lib/s3";
 import {
@@ -12,6 +19,7 @@ import {
   TRAILER_SECTIONS,
   checklistItemFieldName,
 } from "@/lib/vehicle-checklist-items";
+import { TOOLKIT_CHECKLIST_SECTIONS } from "@/lib/toolkit-checklist-items";
 
 function optionalString(value: FormDataEntryValue | null): string | null {
   return typeof value === "string" && value.trim() !== "" ? value.trim() : null;
@@ -139,6 +147,55 @@ export async function submitVehicleChecklist(formData: FormData) {
         updatedAt: new Date(),
       })
       .where(eq(vehicles.id, vehicleId));
+
+    if (trailerId && currentLocation) {
+      await tx
+        .update(vehicles)
+        .set({ currentLocation, updatedAt: new Date() })
+        .where(eq(vehicles.id, trailerId));
+    }
+  });
+
+  revalidatePath("/dashboard");
+}
+
+export async function submitToolkitChecklist(formData: FormData) {
+  const vehicleId = Number(formData.get("vehicleId"));
+  const driverName = requiredString(formData.get("driverName"));
+  const checklistDate = requiredString(formData.get("checklistDate"));
+  const notes = optionalString(formData.get("notes"));
+
+  if (!Number.isInteger(vehicleId)) {
+    throw new Error("Choose a vehicle.");
+  }
+
+  const [vehicle] = await db
+    .select({ id: vehicles.id })
+    .from(vehicles)
+    .where(eq(vehicles.id, vehicleId));
+  if (!vehicle) {
+    throw new Error("Vehicle not found.");
+  }
+
+  const items = TOOLKIT_CHECKLIST_SECTIONS.flatMap((section) => section.items);
+  const itemRows = items.map((item) => ({
+    itemKey: item.key,
+    checked: formData.get(checklistItemFieldName(item.key, "checked")) === "on",
+    comment: optionalString(formData.get(checklistItemFieldName(item.key, "comment"))),
+  }));
+
+  await db.transaction(async (tx) => {
+    const [checklist] = await tx
+      .insert(toolkitChecklists)
+      .values({ vehicleId, driverName, checklistDate, notes })
+      .returning({ id: toolkitChecklists.id });
+
+    await tx.insert(toolkitChecklistItems).values(
+      itemRows.map((row) => ({
+        checklistId: checklist.id,
+        ...row,
+      }))
+    );
   });
 
   revalidatePath("/dashboard");

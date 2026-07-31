@@ -185,13 +185,13 @@ export type ChecklistAnswerGroup = {
 
 export function groupChecklistAnswers(
   items: ChecklistItemAnswer[],
-  checklistType: string
+  checklistType: string,
+  sections: ChecklistSectionDef[] = [...VEHICLE_CHECKLIST_SECTIONS, ...TRAILER_SECTIONS]
 ): ChecklistAnswerGroup[] {
   const byKey = new Map(items.map((i) => [i.itemKey, i]));
-  const allSections = [...VEHICLE_CHECKLIST_SECTIONS, ...TRAILER_SECTIONS];
   const groups: ChecklistAnswerGroup[] = [];
 
-  for (const section of allSections) {
+  for (const section of sections) {
     const entries: ChecklistAnswerGroup["entries"] = [];
     for (const item of section.items) {
       const answer = byKey.get(item.key);

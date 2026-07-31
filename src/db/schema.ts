@@ -24,6 +24,7 @@ export const vehicles = pgTable('vehicles', {
   registrationNumber: varchar('registration_number', { length: 50 }).notNull().unique(),
   makeModel: varchar('make_model', { length: 100 }).notNull(),
   color: varchar('color', { length: 50 }),
+  engine: varchar('engine', { length: 50 }),
   callsign: varchar('callsign', { length: 50 }).unique(),
 
   // Status & Location
@@ -61,9 +62,20 @@ export const vehicles = pgTable('vehicles', {
   tractionRope: boolean('traction_rope').default(false),
   longRangeFuelTank: boolean('long_range_fuel_tank').default(false),
   tyresReplacedNote: text('tyres_replaced_note'),
+  frontTyreCondition: text('front_tyre_condition'),
+  frontTyreType: text('front_tyre_type'),
+  frontTyreBrand: text('front_tyre_brand'),
+  frontTyresChangedDate: date('front_tyres_changed_date'),
+  rearTyreCondition: text('rear_tyre_condition'),
+  rearTyreType: text('rear_tyre_type'),
+  rearTyreBrand: text('rear_tyre_brand'),
+  rearTyresChangedDate: date('rear_tyres_changed_date'),
   insuranceProvider: text('insurance_provider'),
   checklistNotes: text('checklist_notes'),
   importNotes: text('import_notes'),
+
+  // Archiving (removed from active lists/dropdowns, history preserved)
+  archivedAt: timestamp('archived_at'),
 
   // Timestamps
   createdAt: timestamp('created_at').defaultNow().notNull(),
@@ -122,6 +134,26 @@ export const vehicleChecklistItems = pgTable('vehicle_checklist_items', {
   photoName: text('photo_name'),
 });
 
+// 4c. Toolkit Checklists Table (Driver-submitted onboard tools/spares inventory check)
+export const toolkitChecklists = pgTable('toolkit_checklists', {
+  id: serial('id').primaryKey(),
+  vehicleId: integer('vehicle_id').references(() => vehicles.id, { onDelete: 'cascade' }).notNull(),
+  driverName: varchar('driver_name', { length: 100 }).notNull(),
+  checklistDate: date('checklist_date').notNull(),
+  notes: text('notes'),
+
+  submittedAt: timestamp('submitted_at').defaultNow().notNull(),
+});
+
+// 4d. Toolkit Checklist Items Table (one row per item answered on a submission)
+export const toolkitChecklistItems = pgTable('toolkit_checklist_items', {
+  id: serial('id').primaryKey(),
+  checklistId: integer('checklist_id').references(() => toolkitChecklists.id, { onDelete: 'cascade' }).notNull(),
+  itemKey: text('item_key').notNull(),
+  checked: boolean('checked').default(false).notNull(),
+  comment: text('comment'),
+});
+
 // 5. Vehicle Documents Table (One current file per document type per vehicle)
 export const vehicleDocuments = pgTable('vehicle_documents', {
   id: serial('id').primaryKey(),
@@ -140,6 +172,7 @@ export const vehiclesRelations = relations(vehicles, ({ many }) => ({
   serviceLogs: many(serviceLogs),
   documents: many(vehicleDocuments),
   vehicleChecklists: many(vehicleChecklists),
+  toolkitChecklists: many(toolkitChecklists),
 }));
 
 export const vehicleChecklistsRelations = relations(vehicleChecklists, ({ one, many }) => ({
@@ -154,6 +187,21 @@ export const vehicleChecklistItemsRelations = relations(vehicleChecklistItems, (
   checklist: one(vehicleChecklists, {
     fields: [vehicleChecklistItems.checklistId],
     references: [vehicleChecklists.id],
+  }),
+}));
+
+export const toolkitChecklistsRelations = relations(toolkitChecklists, ({ one, many }) => ({
+  vehicle: one(vehicles, {
+    fields: [toolkitChecklists.vehicleId],
+    references: [vehicles.id],
+  }),
+  items: many(toolkitChecklistItems),
+}));
+
+export const toolkitChecklistItemsRelations = relations(toolkitChecklistItems, ({ one }) => ({
+  checklist: one(toolkitChecklists, {
+    fields: [toolkitChecklistItems.checklistId],
+    references: [toolkitChecklists.id],
   }),
 }));
 

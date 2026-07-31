@@ -11,6 +11,8 @@ import {
   type ChecklistSectionDef,
 } from "@/lib/vehicle-checklist-items";
 import { COUNTRY_OPTIONS } from "@/lib/countries";
+import { formatDisplayDate } from "@/lib/utils";
+import { ToolkitChecklistForm } from "@/components/toolkit-checklist-form";
 import { submitVehicleChecklist } from "@/app/checklist/actions";
 
 export type VehicleOption = {
@@ -19,14 +21,14 @@ export type VehicleOption = {
   callsign: string | null;
 };
 
-type ChecklistType = "Pre-Expedition" | "Post-Expedition";
+export type ChecklistType = "Pre-Expedition" | "Post-Expedition";
 
-type ItemState = { checked: boolean; comment: string };
+export type ItemState = { checked: boolean; comment: string };
 
-const selectClassName =
+export const selectClassName =
   "h-9 w-full min-w-0 rounded-md border border-input bg-transparent px-3 py-1 text-base shadow-xs transition-[color,box-shadow] outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 md:text-sm dark:bg-input/30";
 
-function todayIsoDate() {
+export function todayIsoDate() {
   const now = new Date();
   const year = now.getFullYear();
   const month = String(now.getMonth() + 1).padStart(2, "0");
@@ -34,7 +36,7 @@ function todayIsoDate() {
   return `${year}-${month}-${day}`;
 }
 
-function emptyItemStates(sections: ChecklistSectionDef[]): Record<string, ItemState> {
+export function emptyItemStates(sections: ChecklistSectionDef[]): Record<string, ItemState> {
   const states: Record<string, ItemState> = {};
   for (const section of sections) {
     for (const item of section.items) {
@@ -44,7 +46,7 @@ function emptyItemStates(sections: ChecklistSectionDef[]): Record<string, ItemSt
   return states;
 }
 
-function Field({ label, children }: { label: string; children: ReactNode }) {
+export function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="space-y-1">
       <label className="text-muted-foreground text-xs">{label}</label>
@@ -53,7 +55,7 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-function SectionHeader({ children }: { children: ReactNode }) {
+export function SectionHeader({ children }: { children: ReactNode }) {
   return (
     <div className="bg-muted rounded-md px-3 py-1.5 text-sm font-medium">
       {children}
@@ -61,7 +63,7 @@ function SectionHeader({ children }: { children: ReactNode }) {
   );
 }
 
-function ChecklistSection({
+export function ChecklistSection({
   section,
   checklistType,
   itemStates,
@@ -153,7 +155,7 @@ export function VehicleChecklistForm({
   vehicleId?: number;
   onSubmitted?: () => void;
 }) {
-  const [step, setStep] = useState<1 | 2>(1);
+  const [step, setStep] = useState<1 | 2 | 3>(1);
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState(false);
@@ -265,8 +267,8 @@ export function VehicleChecklistForm({
     startTransition(async () => {
       try {
         await submitVehicleChecklist(formData);
-        setSubmitted(true);
         onSubmitted?.();
+        setStep(3);
       } catch (err) {
         setError(
           err instanceof Error ? err.message : "Something went wrong. Please try again."
@@ -278,9 +280,10 @@ export function VehicleChecklistForm({
   if (submitted) {
     return (
       <div className="space-y-3 py-8 text-center">
-        <p className="text-lg font-medium">Checklist submitted</p>
+        <p className="text-lg font-medium">Checklists submitted</p>
         <p className="text-muted-foreground text-sm">
-          Thanks — the fleet overview has been updated.
+          Thanks — the vehicle checklist and toolkit checklist have both been
+          recorded, and the fleet overview has been updated.
         </p>
         <Button
           variant="outline"
@@ -387,6 +390,27 @@ export function VehicleChecklistForm({
     );
   }
 
+  if (step === 3) {
+    return (
+      <div className="space-y-5">
+        <div className="bg-muted space-y-1 rounded-md px-3 py-2 text-sm">
+          <p className="font-medium">Vehicle Checklist submitted.</p>
+          <p className="text-muted-foreground text-xs">
+            Now complete the Toolkit Checklist for this vehicle.
+          </p>
+        </div>
+
+        <ToolkitChecklistForm
+          vehicleId={fixedVehicleId ?? Number(selectedVehicleId)}
+          initialDriverName={driverName}
+          initialDate={date}
+          showOwnConfirmation={false}
+          onSubmitted={() => setSubmitted(true)}
+        />
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-5">
       <div className="bg-muted space-y-1 rounded-md px-3 py-2 text-sm">
@@ -407,7 +431,7 @@ export function VehicleChecklistForm({
           <span className="text-muted-foreground">Type:</span> {checklistType}
         </p>
         <p>
-          <span className="text-muted-foreground">Date:</span> {date}
+          <span className="text-muted-foreground">Date:</span> {formatDisplayDate(date)}
         </p>
       </div>
 

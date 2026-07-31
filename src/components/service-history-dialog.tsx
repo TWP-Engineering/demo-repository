@@ -15,6 +15,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { uploadServiceInvoice } from "@/app/(protected)/dashboard/actions";
+import { formatDisplayDate } from "@/lib/utils";
 
 type ServiceLog = InferSelectModel<typeof serviceLogs>;
 
@@ -96,7 +97,7 @@ function ServiceLogRow({ log }: { log: ServiceLog }) {
   return (
     <div className="flex items-center justify-between gap-3 border-b py-2 text-sm last:border-0">
       <div className="min-w-0">
-        <div className="font-medium">{log.serviceDate}</div>
+        <div className="font-medium">{formatDisplayDate(log.serviceDate)}</div>
         <div className="text-muted-foreground text-xs">
           {log.mileageAtService != null
             ? `${log.mileageAtService.toLocaleString()} km`

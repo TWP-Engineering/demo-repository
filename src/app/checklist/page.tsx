@@ -1,5 +1,5 @@
 import Image from "next/image";
-import { asc, eq } from "drizzle-orm";
+import { and, asc, eq, isNull } from "drizzle-orm";
 import { db } from "@/db";
 import { vehicles } from "@/db/schema";
 import { Card, CardContent } from "@/components/ui/card";
@@ -19,7 +19,7 @@ export default async function ChecklistPage() {
       callsign: vehicles.callsign,
     })
     .from(vehicles)
-    .where(eq(vehicles.assetType, "Vehicle"))
+    .where(and(eq(vehicles.assetType, "Vehicle"), isNull(vehicles.archivedAt)))
     .orderBy(asc(vehicles.id));
 
   const fleetTrailers = await db
@@ -29,7 +29,7 @@ export default async function ChecklistPage() {
       callsign: vehicles.callsign,
     })
     .from(vehicles)
-    .where(eq(vehicles.assetType, "Trailer"))
+    .where(and(eq(vehicles.assetType, "Trailer"), isNull(vehicles.archivedAt)))
     .orderBy(asc(vehicles.id));
 
   return (
@@ -48,7 +48,7 @@ export default async function ChecklistPage() {
               TWP Vehicle Checklist
             </h1>
             <p className="text-muted-foreground text-sm">
-              Fill this out at the end of your expedition.
+              Fill this out before and after your expedition.
             </p>
           </div>
         </div>
