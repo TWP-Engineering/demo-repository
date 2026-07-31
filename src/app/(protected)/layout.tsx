@@ -3,6 +3,8 @@ import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { SignOutButton } from "@/components/sign-out-button";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { ChangePasswordDialog } from "@/components/change-password-dialog";
+import { TeamDialog } from "@/components/team-dialog";
 
 export default async function ProtectedLayout({
   children,
@@ -15,12 +17,27 @@ export default async function ProtectedLayout({
     redirect("/");
   }
 
+  const isAdmin = session.user.role === "admin";
+
+  const teamMembers = isAdmin
+    ? (
+        await auth.api.listUsers({
+          query: { sortBy: "createdAt", sortDirection: "asc", limit: 100 },
+          headers: await headers(),
+        })
+      ).users
+    : [];
+
   return (
     <div>
       <div className="flex items-center justify-end gap-3 border-b px-6 py-3 md:px-10">
         <span className="text-muted-foreground text-sm">
           {session.user.email}
         </span>
+        {isAdmin && (
+          <TeamDialog members={teamMembers} currentUserId={session.user.id} />
+        )}
+        <ChangePasswordDialog />
         <ThemeToggle />
         <SignOutButton />
       </div>
