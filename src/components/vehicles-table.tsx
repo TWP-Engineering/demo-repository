@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { GripVertical } from "lucide-react";
+import { GripVertical, Wrench, ClipboardList, Folder } from "lucide-react";
 import type { InferSelectModel } from "drizzle-orm";
 import type { vehicles, vehicleDocuments, serviceLogs } from "@/db/schema";
 import { cn } from "@/lib/utils";
@@ -212,6 +212,21 @@ export function VehiclesTable({
                     </span>
                     <span className="flex-1 px-1">Rear Tyres</span>
                   </div>
+                ) : columnKey === "documents" ? (
+                  <span className="inline-flex items-center gap-1">
+                    <GripVertical className="text-muted-foreground size-3.5 shrink-0" />
+                    <Folder className="size-4" aria-label="Documents" />
+                  </span>
+                ) : columnKey === "serviceHistory" ? (
+                  <span className="inline-flex items-center gap-1">
+                    <GripVertical className="text-muted-foreground size-3.5 shrink-0" />
+                    <Wrench className="size-4" aria-label="Service History" />
+                  </span>
+                ) : columnKey === "checklistHistory" ? (
+                  <span className="inline-flex items-center gap-1">
+                    <GripVertical className="text-muted-foreground size-3.5 shrink-0" />
+                    <ClipboardList className="size-4" aria-label="Checklist History" />
+                  </span>
                 ) : (
                   <span className="inline-flex items-center gap-1">
                     <GripVertical className="text-muted-foreground size-3.5 shrink-0" />

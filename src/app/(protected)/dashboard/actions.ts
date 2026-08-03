@@ -2,11 +2,20 @@
 
 import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
-import { eq } from "drizzle-orm";
-import { PutObjectCommand } from "@aws-sdk/client-s3";
+import { and, eq, inArray } from "drizzle-orm";
+import { PutObjectCommand, DeleteObjectCommand } from "@aws-sdk/client-s3";
 import { auth } from "@/lib/auth";
 import { db } from "@/db";
-import { vehicleDocuments, documentTypeEnum, serviceLogs, vehicles, assetTypeEnum } from "@/db/schema";
+import {
+  vehicleDocuments,
+  documentTypeEnum,
+  serviceLogs,
+  vehicles,
+  assetTypeEnum,
+  vehicleChecklists,
+  vehicleChecklistItems,
+  toolkitChecklists,
+} from "@/db/schema";
 import { s3, S3_BUCKET } from "@/lib/s3";
 import { recordMileageAndRefreshVehicle } from "@/lib/mileage";
 import { TYRE_LOCATION_OPTIONS } from "@/lib/tyres";
@@ -345,6 +354,87 @@ export async function uploadServiceInvoice(formData: FormData) {
       })
       .where(eq(vehicles.id, vehicleId));
   });
+
+  revalidatePath("/dashboard");
+}
+
+export async function deleteServiceLogs(vehicleId: number, ids: number[]) {
+  const session = await auth.api.getSession({ headers: await headers() });
+  if (!session) {
+    throw new Error("Not authenticated.");
+  }
+  if (!Number.isInteger(vehicleId) || ids.length === 0) {
+    throw new Error("No invoices selected.");
+  }
+
+  const scope = and(inArray(serviceLogs.id, ids), eq(serviceLogs.vehicleId, vehicleId));
+
+  const logs = await db
+    .select({ fileKey: serviceLogs.fileKey })
+    .from(serviceLogs)
+    .where(scope);
+
+  await db.delete(serviceLogs).where(scope);
+
+  await Promise.all(
+    logs
+      .filter((log) => log.fileKey)
+      .map((log) =>
+        s3.send(new DeleteObjectCommand({ Bucket: S3_BUCKET, Key: log.fileKey! }))
+      )
+  );
+
+  revalidatePath("/dashboard");
+}
+
+export async function deleteChecklists(
+  vehicleId: number,
+  entries: { kind: "vehicle" | "toolkit"; id: number }[]
+) {
+  const session = await auth.api.getSession({ headers: await headers() });
+  if (!session) {
+    throw new Error("Not authenticated.");
+  }
+  if (!Number.isInteger(vehicleId) || entries.length === 0) {
+    throw new Error("No checklists selected.");
+  }
+
+  const vehicleChecklistIds = entries.filter((e) => e.kind === "vehicle").map((e) => e.id);
+  const toolkitChecklistIds = entries.filter((e) => e.kind === "toolkit").map((e) => e.id);
+
+  if (vehicleChecklistIds.length > 0) {
+    const scope = and(
+      inArray(vehicleChecklists.id, vehicleChecklistIds),
+      eq(vehicleChecklists.vehicleId, vehicleId)
+    );
+
+    const photoItems = await db
+      .select({ photoKey: vehicleChecklistItems.photoKey })
+      .from(vehicleChecklistItems)
+      .innerJoin(vehicleChecklists, eq(vehicleChecklistItems.checklistId, vehicleChecklists.id))
+      .where(scope);
+
+    await db.delete(vehicleChecklists).where(scope);
+
+    await Promise.all(
+      photoItems
+        .filter((item) => item.photoKey)
+        .map((item) =>
+          s3.send(new DeleteObjectCommand({ Bucket: S3_BUCKET, Key: item.photoKey! }))
+        )
+    );
+  }
+
+  if (toolkitChecklistIds.length > 0) {
+    await db
+      .delete(toolkitChecklists)
+      .where(
+        and(
+          inArray(toolkitChecklists.id, toolkitChecklistIds),
+          eq(toolkitChecklists.vehicleId, vehicleId)
+        )
+      );
+  }
 
   revalidatePath("/dashboard");
 }
