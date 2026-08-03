@@ -8,12 +8,14 @@ import {
   vehicleChecklistItems,
   toolkitChecklists,
   toolkitChecklistItems,
+  tyreLogs,
 } from "@/db/schema";
 import { asc, desc } from "drizzle-orm";
 import type {
   ChecklistWithItems,
   ToolkitChecklistWithItems,
 } from "@/components/checklist-history-dialog";
+import type { TyreLogEntry } from "@/components/tyre-log-summary-dialog";
 import {
   Card,
   CardAction,
@@ -28,9 +30,38 @@ import { AddFleetAssetDialog } from "@/components/add-fleet-asset-dialog";
 import { ArchivedFleetDialog } from "@/components/archived-fleet-dialog";
 
 export default async function DashboardPage() {
-  const fleet = await db.select().from(vehicles).orderBy(asc(vehicles.id));
+  // All seven queries are independent of one another (no query depends on
+  // another's result), so they run concurrently instead of as a serial
+  // waterfall - this is the dominant cost on this page's load time.
+  const [
+    fleet,
+    documents,
+    invoiceLogs,
+    checklists,
+    checklistItemRows,
+    toolkitChecklistRows,
+    toolkitItemRows,
+    tyreLogRows,
+  ] = await Promise.all([
+    db.select().from(vehicles).orderBy(asc(vehicles.id)),
+    db.select().from(vehicleDocuments),
+    db
+      .select()
+      .from(serviceLogs)
+      .orderBy(desc(serviceLogs.serviceDate), desc(serviceLogs.id)),
+    db
+      .select()
+      .from(vehicleChecklists)
+      .orderBy(desc(vehicleChecklists.checklistDate), desc(vehicleChecklists.id)),
+    db.select().from(vehicleChecklistItems),
+    db
+      .select()
+      .from(toolkitChecklists)
+      .orderBy(desc(toolkitChecklists.checklistDate), desc(toolkitChecklists.id)),
+    db.select().from(toolkitChecklistItems),
+    db.select().from(tyreLogs),
+  ]);
 
-  const documents = await db.select().from(vehicleDocuments);
   const documentsByVehicle = new Map<number, (typeof documents)[number][]>();
   for (const doc of documents) {
     const list = documentsByVehicle.get(doc.vehicleId) ?? [];
@@ -38,10 +69,6 @@ export default async function DashboardPage() {
     documentsByVehicle.set(doc.vehicleId, list);
   }
 
-  const invoiceLogs = await db
-    .select()
-    .from(serviceLogs)
-    .orderBy(desc(serviceLogs.serviceDate), desc(serviceLogs.id));
   const serviceLogsByVehicle = new Map<number, (typeof invoiceLogs)[number][]>();
   for (const log of invoiceLogs) {
     const list = serviceLogsByVehicle.get(log.vehicleId) ?? [];
@@ -49,11 +76,6 @@ export default async function DashboardPage() {
     serviceLogsByVehicle.set(log.vehicleId, list);
   }
 
-  const checklists = await db
-    .select()
-    .from(vehicleChecklists)
-    .orderBy(desc(vehicleChecklists.checklistDate), desc(vehicleChecklists.id));
-  const checklistItemRows = await db.select().from(vehicleChecklistItems);
   const itemsByChecklistId = new Map<number, (typeof checklistItemRows)[number][]>();
   for (const item of checklistItemRows) {
     const list = itemsByChecklistId.get(item.checklistId) ?? [];
@@ -66,11 +88,7 @@ export default async function DashboardPage() {
     list.push({ ...checklist, items: itemsByChecklistId.get(checklist.id) ?? [] });
     checklistsByVehicle.set(checklist.vehicleId, list);
   }
-  const toolkitChecklistRows = await db
-    .select()
-    .from(toolkitChecklists)
-    .orderBy(desc(toolkitChecklists.checklistDate), desc(toolkitChecklists.id));
-  const toolkitItemRows = await db.select().from(toolkitChecklistItems);
+
   const toolkitItemsByChecklistId = new Map<number, (typeof toolkitItemRows)[number][]>();
   for (const item of toolkitItemRows) {
     const list = toolkitItemsByChecklistId.get(item.checklistId) ?? [];
@@ -82,6 +100,33 @@ export default async function DashboardPage() {
     const list = toolkitChecklistsByVehicle.get(checklist.vehicleId) ?? [];
     list.push({ ...checklist, items: toolkitItemsByChecklistId.get(checklist.id) ?? [] });
     toolkitChecklistsByVehicle.set(checklist.vehicleId, list);
+  }
+
+  // Groups tyre_logs rows into the single most recent submission batch per
+  // vehicle - all rows from one submitTyreLog() call share the same
+  // submittedAt value (set by a single INSERT statement), so comparing it
+  // reliably separates distinct logging events on the same vehicle.
+  const latestTyreLogTimestampByVehicle = new Map<number, Date>();
+  for (const log of tyreLogRows) {
+    const current = latestTyreLogTimestampByVehicle.get(log.vehicleId);
+    if (!current || log.submittedAt > current) {
+      latestTyreLogTimestampByVehicle.set(log.vehicleId, log.submittedAt);
+    }
+  }
+  const tyreLogsByVehicle = new Map<number, TyreLogEntry[]>();
+  for (const log of tyreLogRows) {
+    const latestTimestamp = latestTyreLogTimestampByVehicle.get(log.vehicleId);
+    if (!latestTimestamp || log.submittedAt.getTime() !== latestTimestamp.getTime()) continue;
+    const list = tyreLogsByVehicle.get(log.vehicleId) ?? [];
+    list.push({
+      position: log.position,
+      size: log.size,
+      tyreType: log.tyreType,
+      brand: log.brand,
+      condition: log.condition,
+      loggedDate: log.loggedDate,
+    });
+    tyreLogsByVehicle.set(log.vehicleId, list);
   }
 
   const vehicleRegById = new Map(fleet.map((v) => [v.id, v.registrationNumber]));
@@ -191,6 +236,7 @@ export default async function DashboardPage() {
               checklistsByVehicle={checklistsByVehicle}
               toolkitChecklistsByVehicle={toolkitChecklistsByVehicle}
               vehicleRegById={vehicleRegById}
+              tyreLogsByVehicle={tyreLogsByVehicle}
             />
           </CardContent>
         </Card>

@@ -148,6 +148,27 @@
       "when": 1785421232131,
       "tag": "0020_drop_legacy_tyre_columns",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1785754256135,
+      "tag": "0021_add_fleet_alert_dedup_fields",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1785768246722,
+      "tag": "0022_add_tyre_logs",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1785768358066,
+      "tag": "0023_add_service_invoice_type",
+      "breakpoints": true
     }
   ]
 }

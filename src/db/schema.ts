@@ -13,6 +13,7 @@ export const documentTypeEnum = pgEnum('document_type', [
   'IBDF',
 ]);
 export const checklistTypeEnum = pgEnum('checklist_type', ['Pre-Expedition', 'Post-Expedition']);
+export const serviceInvoiceTypeEnum = pgEnum('service_invoice_type', ['Service', 'Repair']);
 
 // 1. Vehicles Table
 export const vehicles = pgTable('vehicles', {
@@ -35,6 +36,10 @@ export const vehicles = pgTable('vehicles', {
   lastServiceDate: date('last_service_date'),
   lastServiceMileage: integer('last_service_mileage'),
   nextServiceDueMileage: integer('next_service_due_mileage'),
+  // Dedup for the "service due soon" alert email - stores the
+  // nextServiceDueMileage value an alert was already sent for, so a new
+  // logged service (which changes nextServiceDueMileage) allows alerting again.
+  serviceAlertSentForMileage: integer('service_alert_sent_for_mileage'),
 
   // General Logistics
   insuranceDetails: text('insurance_details'),
@@ -42,6 +47,10 @@ export const vehicles = pgTable('vehicles', {
   keyManagement: text('key_management'),
   equipment: text('equipment'),
   licenseDiscExpiry: date('license_disc_expiry'),
+  // Dedup for the "license disc expiring soon" alert email - stores the
+  // licenseDiscExpiry value an alert was already sent for, so renewing the
+  // disc (which changes licenseDiscExpiry) allows alerting again next time.
+  licenseDiscAlertSentForExpiry: date('license_disc_alert_sent_for_expiry'),
   generalNotes: text('general_notes'),
 
   // Cross-Border Integration (Toggleable in UI)
@@ -97,6 +106,9 @@ export const serviceLogs = pgTable('service_logs', {
   vehicleId: integer('vehicle_id').references(() => vehicles.id, { onDelete: 'cascade' }).notNull(),
   serviceDate: date('service_date').notNull(),
   mileageAtService: integer('mileage_at_service'),
+  // Nullable - added after existing invoices were already logged, so
+  // historical rows won't have it; new submissions require a selection.
+  invoiceType: serviceInvoiceTypeEnum('invoice_type'),
   description: text('description'),
   notes: text('notes'),
   fileKey: text('file_key'),
@@ -152,6 +164,21 @@ export const toolkitChecklistItems = pgTable('toolkit_checklist_items', {
   itemKey: text('item_key').notNull(),
   checked: boolean('checked').default(false).notNull(),
   comment: text('comment'),
+});
+
+// 4e. Tyre Logs Table (one row per physical tyre logged when fitted - driver-submitted from the Driver Interface)
+export const tyreLogs = pgTable('tyre_logs', {
+  id: serial('id').primaryKey(),
+  vehicleId: integer('vehicle_id').references(() => vehicles.id, { onDelete: 'cascade' }).notNull(),
+  driverName: varchar('driver_name', { length: 100 }).notNull(),
+  loggedDate: date('logged_date').notNull(),
+  position: text('position').notNull(),
+  size: varchar('size', { length: 50 }).notNull(),
+  tyreType: text('tyre_type').notNull(),
+  brand: text('brand').notNull(),
+  condition: text('condition').notNull(),
+
+  submittedAt: timestamp('submitted_at').defaultNow().notNull(),
 });
 
 // 5. Vehicle Documents Table (One current file per document type per vehicle)

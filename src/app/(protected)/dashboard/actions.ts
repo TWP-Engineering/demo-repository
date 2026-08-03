@@ -10,6 +10,7 @@ import {
   vehicleDocuments,
   documentTypeEnum,
   serviceLogs,
+  serviceInvoiceTypeEnum,
   vehicles,
   assetTypeEnum,
   vehicleChecklists,
@@ -18,6 +19,7 @@ import {
 } from "@/db/schema";
 import { s3, S3_BUCKET } from "@/lib/s3";
 import { recordMileageAndRefreshVehicle } from "@/lib/mileage";
+import { checkAndSendServiceDueAlert } from "@/lib/fleet-alerts";
 import { TYRE_LOCATION_OPTIONS } from "@/lib/tyres";
 
 function slugify(value: string): string {
@@ -304,6 +306,7 @@ export async function uploadServiceInvoice(formData: FormData) {
 
   const vehicleId = Number(formData.get("vehicleId"));
   const mileage = Number(formData.get("mileage"));
+  const invoiceType = formData.get("invoiceType");
   const file = formData.get("file");
 
   if (!Number.isInteger(vehicleId)) {
@@ -311,6 +314,12 @@ export async function uploadServiceInvoice(formData: FormData) {
   }
   if (!Number.isInteger(mileage) || mileage < 0) {
     throw new Error("Invalid odometer reading.");
+  }
+  if (
+    typeof invoiceType !== "string" ||
+    !(serviceInvoiceTypeEnum.enumValues as readonly string[]).includes(invoiceType)
+  ) {
+    throw new Error("Select whether this invoice is for a service or a repair.");
   }
   if (!(file instanceof File) || file.size === 0) {
     throw new Error("No file provided.");
@@ -336,6 +345,7 @@ export async function uploadServiceInvoice(formData: FormData) {
       vehicleId,
       serviceDate: today,
       mileageAtService: mileage,
+      invoiceType: invoiceType as (typeof serviceInvoiceTypeEnum.enumValues)[number],
       fileKey,
       fileName: file.name,
     });
@@ -354,6 +364,8 @@ export async function uploadServiceInvoice(formData: FormData) {
       })
       .where(eq(vehicles.id, vehicleId));
   });
+
+  await checkAndSendServiceDueAlert(vehicleId);
 
   revalidatePath("/dashboard");
 }

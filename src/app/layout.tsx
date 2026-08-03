@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Script from "next/script";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 
@@ -30,12 +31,9 @@ export default function RootLayout({
       suppressHydrationWarning
     >
       <body>
-        <script
-          dangerouslySetInnerHTML={{
-            __html:
-              "(function(){try{var stored=localStorage.getItem('theme');var dark=stored?stored==='dark':true;document.documentElement.classList.toggle('dark',dark);document.documentElement.style.colorScheme=dark?'dark':'light';}catch(e){}})();",
-          }}
-        />
+        <Script id="theme-init" strategy="beforeInteractive">
+          {"(function(){try{var stored=localStorage.getItem('theme');var dark=stored?stored==='dark':true;document.documentElement.classList.toggle('dark',dark);document.documentElement.style.colorScheme=dark?'dark':'light';}catch(e){}})();"}
+        </Script>
         {children}
       </body>
     </html>

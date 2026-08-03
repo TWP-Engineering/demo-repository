@@ -1,0 +1,375 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import {
+  Dialog,
+  DialogTrigger,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { cn } from "@/lib/utils";
+import { selectClassName } from "@/components/vehicle-checklist-form";
+import {
+  TYRE_POSITION_LABELS,
+  TYRE_SIZE_OPTIONS,
+  TYRE_CONDITION_OPTIONS,
+  TYRE_TYPE_OPTIONS,
+  TYRE_BRAND_OPTIONS,
+} from "@/lib/tyres";
+import { submitTyreLog } from "@/app/driverinterface/actions";
+import { fleetOptionLabel, type DriverFleetOption } from "@/components/driver-interface-menu";
+
+type TyreSlotState = {
+  size: string;
+  isCustomSize: boolean;
+  type: string;
+  brand: string;
+  condition: string;
+};
+
+function emptySlot(): TyreSlotState {
+  return { size: "", isCustomSize: false, type: "", brand: "", condition: "" };
+}
+
+function emptySlots(): Record<string, TyreSlotState> {
+  return Object.fromEntries(TYRE_POSITION_LABELS.map((position) => [position, emptySlot()]));
+}
+
+function isSlotFilled(slot: TyreSlotState): boolean {
+  return Boolean(slot.size.trim() && slot.type && slot.brand && slot.condition);
+}
+
+function ButtonSelect({
+  options,
+  value,
+  onChange,
+}: {
+  options: readonly string[];
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <div className="flex flex-wrap gap-2">
+      {options.map((option) => (
+        <button
+          key={option}
+          type="button"
+          onClick={() => onChange(option)}
+          className={cn(
+            "rounded-md border px-3 py-1.5 text-sm transition-colors",
+            value === option
+              ? "border-primary bg-primary text-primary-foreground"
+              : "border-input bg-transparent hover:bg-accent"
+          )}
+        >
+          {option}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function QuadrantButton({
+  position,
+  filled,
+  onClick,
+}: {
+  position: string;
+  filled: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={cn(
+        "flex aspect-square flex-col items-center justify-center gap-1 rounded-lg border-2 p-3 text-center font-semibold transition-colors",
+        filled
+          ? "border-primary bg-primary text-primary-foreground"
+          : "border-input bg-transparent hover:bg-accent"
+      )}
+    >
+      <span>{position}</span>
+      {filled && <span className="text-xs font-normal">Logged ✓</span>}
+    </button>
+  );
+}
+
+function TyreSlotFields({
+  position,
+  slot,
+  onChange,
+  onDuplicateToAll,
+}: {
+  position: string;
+  slot: TyreSlotState;
+  onChange: (patch: Partial<TyreSlotState>) => void;
+  onDuplicateToAll: () => void;
+}) {
+  return (
+    <div className="space-y-3">
+      <div className="bg-muted rounded-md px-3 py-1.5 text-sm font-medium">{position}</div>
+      <div className="space-y-1">
+        <label className="text-muted-foreground text-xs">Size</label>
+        <select
+          value={slot.isCustomSize ? "Other" : slot.size}
+          onChange={(e) => {
+            const value = e.target.value;
+            if (value === "Other") {
+              onChange({ isCustomSize: true, size: "" });
+            } else {
+              onChange({ isCustomSize: false, size: value });
+            }
+          }}
+          className={selectClassName}
+        >
+          <option value="" disabled>
+            Select size
+          </option>
+          {TYRE_SIZE_OPTIONS.map((size) => (
+            <option key={size} value={size}>
+              {size}
+            </option>
+          ))}
+        </select>
+        {slot.isCustomSize && (
+          <Input
+            value={slot.size}
+            onChange={(e) => onChange({ size: e.target.value })}
+            placeholder="Enter the tyre size"
+            className="mt-1"
+          />
+        )}
+      </div>
+      <div className="space-y-1">
+        <label className="text-muted-foreground text-xs">Type</label>
+        <ButtonSelect
+          options={TYRE_TYPE_OPTIONS}
+          value={slot.type}
+          onChange={(type) => onChange({ type })}
+        />
+      </div>
+      <div className="space-y-1">
+        <label className="text-muted-foreground text-xs">Brand</label>
+        <select
+          value={slot.brand}
+          onChange={(e) => onChange({ brand: e.target.value })}
+          className={selectClassName}
+        >
+          <option value="" disabled>
+            Select brand
+          </option>
+          {TYRE_BRAND_OPTIONS.map((brand) => (
+            <option key={brand} value={brand}>
+              {brand}
+            </option>
+          ))}
+        </select>
+      </div>
+      <div className="space-y-1">
+        <label className="text-muted-foreground text-xs">Condition</label>
+        <div className="flex items-center justify-between gap-2">
+          <ButtonSelect
+            options={TYRE_CONDITION_OPTIONS}
+            value={slot.condition}
+            onChange={(condition) => onChange({ condition })}
+          />
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={!isSlotFilled(slot)}
+            onClick={onDuplicateToAll}
+          >
+            Use for all 4 tyres
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function TyreLogDialog({
+  fleet,
+  trigger,
+}: {
+  fleet: DriverFleetOption[];
+  trigger: React.ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  const [vehicleId, setVehicleId] = useState("");
+  const [driverName, setDriverName] = useState("");
+  const [slots, setSlots] = useState<Record<string, TyreSlotState>>(emptySlots);
+  const [activePosition, setActivePosition] = useState<string | null>(null);
+  const [isPending, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState(false);
+
+  function handleOpenChange(nextOpen: boolean) {
+    setOpen(nextOpen);
+    if (nextOpen) {
+      setVehicleId("");
+      setDriverName("");
+      setSlots(emptySlots());
+      setActivePosition(null);
+      setError(null);
+      setSuccess(false);
+    }
+  }
+
+  function updateSlot(position: string, patch: Partial<TyreSlotState>) {
+    setSlots((prev) => ({ ...prev, [position]: { ...prev[position], ...patch } }));
+  }
+
+  function handleDuplicateToAll(position: string) {
+    const source = slots[position];
+    if (!isSlotFilled(source)) return;
+    setSlots(
+      Object.fromEntries(TYRE_POSITION_LABELS.map((p) => [p, { ...source }]))
+    );
+    setActivePosition(null);
+  }
+
+  function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+
+    if (!vehicleId) {
+      setError("Select a vehicle or trailer.");
+      return;
+    }
+    if (!driverName.trim()) {
+      setError("Enter your name.");
+      return;
+    }
+
+    const filledPositions = TYRE_POSITION_LABELS.filter((position) => {
+      const slot = slots[position];
+      return slot.size.trim() || slot.type || slot.brand || slot.condition;
+    });
+
+    if (filledPositions.length === 0) {
+      setError("Log at least one tyre.");
+      return;
+    }
+
+    for (const position of filledPositions) {
+      if (!isSlotFilled(slots[position])) {
+        setError(`Complete all fields for ${position}, or leave it fully blank.`);
+        return;
+      }
+    }
+
+    const formData = new FormData();
+    formData.set("vehicleId", vehicleId);
+    formData.set("driverName", driverName);
+    formData.set(
+      "tyres",
+      JSON.stringify(
+        filledPositions.map((position) => ({
+          position,
+          size: slots[position].size,
+          type: slots[position].type,
+          brand: slots[position].brand,
+          condition: slots[position].condition,
+        }))
+      )
+    );
+
+    startTransition(async () => {
+      try {
+        await submitTyreLog(formData);
+        setSuccess(true);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Something went wrong.");
+      }
+    });
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={handleOpenChange}>
+      <DialogTrigger asChild>{trigger}</DialogTrigger>
+      <DialogContent className="max-h-[85vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>Log Tyres</DialogTitle>
+        </DialogHeader>
+        {success ? (
+          <div className="space-y-3 py-4 text-center">
+            <p className="text-sm font-medium">Tyres logged.</p>
+            <Button variant="outline" onClick={() => handleOpenChange(true)}>
+              Log more tyres
+            </Button>
+          </div>
+        ) : activePosition ? (
+          <div className="space-y-4">
+            <Button variant="ghost" size="sm" onClick={() => setActivePosition(null)}>
+              ← Back to tyre positions
+            </Button>
+            <TyreSlotFields
+              position={activePosition}
+              slot={slots[activePosition]}
+              onChange={(patch) => updateSlot(activePosition, patch)}
+              onDuplicateToAll={() => handleDuplicateToAll(activePosition)}
+            />
+            <Button type="button" className="w-full" onClick={() => setActivePosition(null)}>
+              Done
+            </Button>
+          </div>
+        ) : (
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div className="space-y-1">
+              <label className="text-muted-foreground text-xs">Vehicle / Trailer</label>
+              <select
+                value={vehicleId}
+                onChange={(e) => setVehicleId(e.target.value)}
+                className={selectClassName}
+              >
+                <option value="" disabled>
+                  Select a vehicle or trailer
+                </option>
+                {fleet.map((v) => (
+                  <option key={v.id} value={v.id}>
+                    {fleetOptionLabel(v)}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="space-y-1">
+              <label className="text-muted-foreground text-xs">Your Name</label>
+              <Input
+                value={driverName}
+                onChange={(e) => setDriverName(e.target.value)}
+                placeholder="Driver's name"
+              />
+            </div>
+
+            <p className="text-muted-foreground text-xs">
+              Tap a tyre position to log it - only the ones you actually replaced.
+            </p>
+
+            <div className="grid grid-cols-2 gap-3">
+              {TYRE_POSITION_LABELS.map((position) => (
+                <QuadrantButton
+                  key={position}
+                  position={position}
+                  filled={isSlotFilled(slots[position])}
+                  onClick={() => setActivePosition(position)}
+                />
+              ))}
+            </div>
+
+            {error && <p className="text-destructive text-sm">{error}</p>}
+
+            <Button type="submit" className="w-full" disabled={isPending}>
+              {isPending ? "Saving..." : "Submit"}
+            </Button>
+          </form>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}

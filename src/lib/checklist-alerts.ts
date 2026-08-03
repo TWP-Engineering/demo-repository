@@ -2,6 +2,7 @@ import "server-only";
 
 import { serverEnv } from "@/env/server";
 import { sendEmail } from "@/emails/server";
+import { getFleetAlertRecipients } from "@/lib/alert-recipients";
 import {
   ChecklistAlertEmail,
   type ChecklistAlertFlaggedItem,
@@ -35,10 +36,8 @@ export async function sendChecklistAlertEmail(props: {
   const hasNotes = Boolean(props.notesText && props.notesText.trim());
   if (!hasFlaggedItems && !hasNotes) return;
 
-  const recipients = serverEnv.CHECKLIST_ALERT_EMAILS?.split(",")
-    .map((email) => email.trim())
-    .filter(Boolean);
-  if (!recipients || recipients.length === 0) return;
+  const recipients = getFleetAlertRecipients();
+  if (recipients.length === 0) return;
 
   try {
     await sendEmail({

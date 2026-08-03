@@ -1,5 +1,21 @@
 export const TYRE_LOCATION_OPTIONS = ["Front", "Rear", "All"] as const;
 
+// Fixed slots for the driver-facing Tyre Log form (src/components/tyre-log-dialog.tsx).
+// Order matters - rendered as a 2x2 quadrant grid (top-left, top-right, bottom-left, bottom-right).
+export const TYRE_POSITION_LABELS = [
+  "Front Left",
+  "Front Right",
+  "Back Left",
+  "Back Right",
+] as const;
+
+export const TYRE_SIZE_OPTIONS = [
+  "265/75R16",
+  "275/70R16",
+  "265/70R16",
+  "Other",
+] as const;
+
 export const TYRE_CONDITION_OPTIONS = ["New", "Used"] as const;
 
 export const TYRE_TYPE_OPTIONS = ["All Terrain", "Mud Terrain", "Sand Terrain"] as const;

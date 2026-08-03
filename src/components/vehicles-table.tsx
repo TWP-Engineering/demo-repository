@@ -10,6 +10,7 @@ import { SortableColumnHead } from "@/components/sortable-column-head";
 import { VehicleDocumentsDialog } from "@/components/vehicle-documents-dialog";
 import { ServiceHistoryDialog } from "@/components/service-history-dialog";
 import { TyresDialog } from "@/components/tyres-dialog";
+import { TyreLogSummaryDialog, type TyreLogEntry } from "@/components/tyre-log-summary-dialog";
 import { ArchiveAssetButton } from "@/components/archive-asset-button";
 import {
   ChecklistHistoryDialog,
@@ -39,6 +40,7 @@ type ColumnKey =
   | "mileage"
   | "service"
   | "tyres"
+  | "tyreLog"
   | "driver"
   | "licenseDisc"
   | "location";
@@ -47,11 +49,12 @@ const COLUMN_LABELS: Record<ColumnKey, string> = {
   callsign: "Callsign",
   registration: "Registration",
   documents: "Documents",
-  serviceHistory: "Service History",
+  serviceHistory: "Maintenance History",
   checklistHistory: "Checklist History",
   mileage: "Mileage",
   service: "Next Service",
   tyres: "Tyres",
+  tyreLog: "Tyres",
   driver: "Latest Driver",
   licenseDisc: "License Disc",
   location: "Location",
@@ -75,7 +78,8 @@ function renderCell(
   trailers: Vehicle[],
   checklistsByVehicle: Map<number, ChecklistWithItems[]>,
   toolkitChecklistsByVehicle: Map<number, ToolkitChecklistWithItems[]>,
-  vehicleRegById: Map<number, string>
+  vehicleRegById: Map<number, string>,
+  tyreLogsByVehicle: Map<number, TyreLogEntry[]>
 ) {
   switch (key) {
     case "callsign":
@@ -124,6 +128,13 @@ function renderCell(
           legacyNote={vehicle.tyresReplacedNote}
         />
       );
+    case "tyreLog":
+      return (
+        <TyreLogSummaryDialog
+          registrationNumber={vehicle.registrationNumber}
+          latestLog={tyreLogsByVehicle.get(vehicle.id) ?? []}
+        />
+      );
     case "driver":
       return vehicle.landSupportName ?? "—";
     case "licenseDisc":
@@ -166,6 +177,7 @@ export function VehiclesTable({
   checklistsByVehicle,
   toolkitChecklistsByVehicle,
   vehicleRegById,
+  tyreLogsByVehicle,
 }: {
   vehicles: Vehicle[];
   trailers: Vehicle[];
@@ -174,6 +186,7 @@ export function VehiclesTable({
   checklistsByVehicle: Map<number, ChecklistWithItems[]>;
   toolkitChecklistsByVehicle: Map<number, ToolkitChecklistWithItems[]>;
   vehicleRegById: Map<number, string>;
+  tyreLogsByVehicle: Map<number, TyreLogEntry[]>;
 }) {
   const { order: fullOrder, moveColumn } = useColumnOrder(
     COLUMN_ORDER_STORAGE_KEY,
@@ -220,7 +233,7 @@ export function VehiclesTable({
                 ) : columnKey === "serviceHistory" ? (
                   <span className="inline-flex items-center gap-1">
                     <GripVertical className="text-muted-foreground size-3.5 shrink-0" />
-                    <Wrench className="size-4" aria-label="Service History" />
+                    <Wrench className="size-4" aria-label="Maintenance History" />
                   </span>
                 ) : columnKey === "checklistHistory" ? (
                   <span className="inline-flex items-center gap-1">
@@ -257,7 +270,8 @@ export function VehiclesTable({
                     trailers,
                     checklistsByVehicle,
                     toolkitChecklistsByVehicle,
-                    vehicleRegById
+                    vehicleRegById,
+                    tyreLogsByVehicle
                   )}
                 </TableCell>
               ))}

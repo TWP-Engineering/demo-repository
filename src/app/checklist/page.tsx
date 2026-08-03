@@ -1,5 +1,5 @@
 import Image from "next/image";
-import { and, asc, eq, isNull } from "drizzle-orm";
+import { asc, isNull } from "drizzle-orm";
 import { db } from "@/db";
 import { vehicles } from "@/db/schema";
 import { Card, CardContent } from "@/components/ui/card";
@@ -12,30 +12,26 @@ export const metadata = {
 export const dynamic = "force-dynamic";
 
 export default async function ChecklistPage() {
-  const fleetVehicles = await db
+  // Single query for both vehicles and trailers (one round-trip instead of
+  // two identical queries differing only by assetType filter), split in memory.
+  const activeFleet = await db
     .select({
       id: vehicles.id,
       registrationNumber: vehicles.registrationNumber,
       callsign: vehicles.callsign,
+      assetType: vehicles.assetType,
     })
     .from(vehicles)
-    .where(and(eq(vehicles.assetType, "Vehicle"), isNull(vehicles.archivedAt)))
+    .where(isNull(vehicles.archivedAt))
     .orderBy(asc(vehicles.id));
 
-  const fleetTrailers = await db
-    .select({
-      id: vehicles.id,
-      registrationNumber: vehicles.registrationNumber,
-      callsign: vehicles.callsign,
-    })
-    .from(vehicles)
-    .where(and(eq(vehicles.assetType, "Trailer"), isNull(vehicles.archivedAt)))
-    .orderBy(asc(vehicles.id));
+  const fleetVehicles = activeFleet.filter((v) => v.assetType === "Vehicle");
+  const fleetTrailers = activeFleet.filter((v) => v.assetType === "Trailer");
 
   return (
     <div className="min-h-screen p-4 sm:p-8">
       <div className="mx-auto max-w-md space-y-4">
-        <div className="flex items-center gap-3">
+        <div className="flex items-center justify-center gap-3">
           <Image
             src="/twp-checklist-vehicle.png"
             alt=""

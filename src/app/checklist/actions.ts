@@ -25,6 +25,7 @@ import {
   resolveToolkitItemLabel,
 } from "@/lib/toolkit-checklist-items";
 import { getFlaggedItems, sendChecklistAlertEmail } from "@/lib/checklist-alerts";
+import { checkAndSendServiceDueAlert } from "@/lib/fleet-alerts";
 import { formatDisplayDate } from "@/lib/utils";
 
 function optionalString(value: FormDataEntryValue | null): string | null {
@@ -184,6 +185,8 @@ export async function submitVehicleChecklist(formData: FormData) {
     notesLabel: "Damages/Defects",
     notesText: damagesNotes,
   });
+
+  await checkAndSendServiceDueAlert(vehicleId);
 
   revalidatePath("/dashboard");
 }

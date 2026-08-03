@@ -39,10 +39,14 @@ const serverEnvSchema = z
     EMAIL_FROM: z.string().min(1),
     EMAIL_REPLY_TO: z.email(),
 
-    // Comma-separated list of addresses that receive checklist alert emails.
-    // Optional so a missing value only disables alerts rather than crashing
-    // the whole app - see src/lib/checklist-alerts.ts.
-    CHECKLIST_ALERT_EMAILS: z.string().optional(),
+    // Comma-separated list of addresses that receive fleet alert emails
+    // (checklist flags, service-due, license disc expiring). Optional so a
+    // missing value only disables alerts rather than crashing the whole app.
+    FLEET_ALERT_EMAILS: z.string().optional(),
+
+    // Shared secret required to call /api/cron/fleet-alerts. Optional, but
+    // when unset that route always rejects rather than running unauthenticated.
+    CRON_SECRET: z.string().optional(),
   })
   .superRefine((env, ctx) => {
     if (env.NEXT_PUBLIC_APP_ENV === "dev") {

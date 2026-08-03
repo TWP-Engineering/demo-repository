@@ -15,15 +15,46 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { uploadServiceInvoice, deleteServiceLogs } from "@/app/(protected)/dashboard/actions";
-import { formatDisplayDate } from "@/lib/utils";
+import { cn, formatDisplayDate } from "@/lib/utils";
 
 type ServiceLog = InferSelectModel<typeof serviceLogs>;
+
+const INVOICE_TYPE_OPTIONS = ["Service", "Repair"] as const;
+
+function InvoiceTypeToggle({
+  value,
+  onChange,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <div className="flex gap-1">
+      {INVOICE_TYPE_OPTIONS.map((option) => (
+        <button
+          key={option}
+          type="button"
+          onClick={() => onChange(option)}
+          className={cn(
+            "rounded-md border px-2 py-1.5 text-xs whitespace-nowrap transition-colors",
+            value === option
+              ? "border-primary bg-primary text-primary-foreground"
+              : "border-input bg-transparent hover:bg-accent"
+          )}
+        >
+          {option}
+        </button>
+      ))}
+    </div>
+  );
+}
 
 function AddInvoiceForm({ vehicleId }: { vehicleId: number }) {
   const router = useRouter();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
   const [mileage, setMileage] = useState("");
+  const [invoiceType, setInvoiceType] = useState("");
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
 
@@ -39,10 +70,15 @@ function AddInvoiceForm({ vehicleId }: { vehicleId: number }) {
       setError("Enter the mileage reading.");
       return;
     }
+    if (!invoiceType) {
+      setError("Select whether this invoice is for a service or a repair.");
+      return;
+    }
 
     const formData = new FormData();
     formData.set("vehicleId", String(vehicleId));
     formData.set("mileage", mileage);
+    formData.set("invoiceType", invoiceType);
     formData.set("file", file);
 
     startTransition(async () => {
@@ -50,6 +86,7 @@ function AddInvoiceForm({ vehicleId }: { vehicleId: number }) {
         await uploadServiceInvoice(formData);
         setFile(null);
         setMileage("");
+        setInvoiceType("");
         if (fileInputRef.current) fileInputRef.current.value = "";
         router.refresh();
       } catch {
@@ -60,7 +97,7 @@ function AddInvoiceForm({ vehicleId }: { vehicleId: number }) {
 
   return (
     <form onSubmit={handleSubmit} className="space-y-2 border-b pb-3">
-      <div className="flex items-end gap-2">
+      <div className="flex flex-wrap items-end gap-2">
         <div className="flex-1 space-y-1">
           <label className="text-muted-foreground text-xs">
             Mileage (km)
@@ -83,6 +120,10 @@ function AddInvoiceForm({ vehicleId }: { vehicleId: number }) {
             className="block w-full text-xs"
             onChange={(e) => setFile(e.target.files?.[0] ?? null)}
           />
+        </div>
+        <div className="space-y-1">
+          <label className="text-muted-foreground text-xs">Type</label>
+          <InvoiceTypeToggle value={invoiceType} onChange={setInvoiceType} />
         </div>
         <Button type="submit" size="sm" disabled={isPending}>
           {isPending ? "Uploading..." : "Add Invoice"}
@@ -111,7 +152,12 @@ function ServiceLogRow({
         onChange={() => onToggle(log.id)}
       />
       <div className="min-w-0 flex-1">
-        <div className="font-medium">{formatDisplayDate(log.serviceDate)}</div>
+        <div className="font-medium">
+          {formatDisplayDate(log.serviceDate)}
+          {log.invoiceType && (
+            <span className="text-muted-foreground font-normal"> · {log.invoiceType}</span>
+          )}
+        </div>
         <div className="text-muted-foreground text-xs">
           {log.mileageAtService != null
             ? `${log.mileageAtService.toLocaleString()} km`
@@ -231,7 +277,7 @@ export function ServiceHistoryDialog({
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{registrationNumber} - Service History</DialogTitle>
+          <DialogTitle>{registrationNumber} - Maintenance History</DialogTitle>
         </DialogHeader>
         <div className="space-y-3">
           <AddInvoiceForm vehicleId={vehicleId} />
