@@ -68,12 +68,16 @@ export function TyreLogSummaryDialog({
 
   const entryByPosition = new Map(latestLog.map((entry) => [entry.position, entry]));
   const rowColorByPosition = colorByPosition(latestLog);
+  const mostRecentDate = latestLog.reduce(
+    (latest, entry) => (entry.loggedDate > latest ? entry.loggedDate : latest),
+    latestLog[0].loggedDate
+  );
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         <button className="rounded-md !bg-[#536551] px-2 py-1 text-xs font-medium !text-white transition-colors hover:!bg-[#465547]">
-          {formatDisplayDate(latestLog[0].loggedDate)}
+          {formatDisplayDate(mostRecentDate)}
         </button>
       </DialogTrigger>
       <DialogContent>

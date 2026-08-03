@@ -102,21 +102,20 @@ export default async function DashboardPage() {
     toolkitChecklistsByVehicle.set(checklist.vehicleId, list);
   }
 
-  // Groups tyre_logs rows into the single most recent submission batch per
-  // vehicle - all rows from one submitTyreLog() call share the same
-  // submittedAt value (set by a single INSERT statement), so comparing it
-  // reliably separates distinct logging events on the same vehicle.
-  const latestTyreLogTimestampByVehicle = new Map<number, Date>();
+  // Keeps the latest logged tyre per vehicle+position independently, rather
+  // than only the rows from the single most recent submission - so logging
+  // just one replacement tyre doesn't blank out the other three positions'
+  // last known info.
+  const latestLogByVehiclePosition = new Map<string, (typeof tyreLogRows)[number]>();
   for (const log of tyreLogRows) {
-    const current = latestTyreLogTimestampByVehicle.get(log.vehicleId);
-    if (!current || log.submittedAt > current) {
-      latestTyreLogTimestampByVehicle.set(log.vehicleId, log.submittedAt);
+    const key = `${log.vehicleId}|${log.position}`;
+    const current = latestLogByVehiclePosition.get(key);
+    if (!current || log.submittedAt > current.submittedAt) {
+      latestLogByVehiclePosition.set(key, log);
     }
   }
   const tyreLogsByVehicle = new Map<number, TyreLogEntry[]>();
-  for (const log of tyreLogRows) {
-    const latestTimestamp = latestTyreLogTimestampByVehicle.get(log.vehicleId);
-    if (!latestTimestamp || log.submittedAt.getTime() !== latestTimestamp.getTime()) continue;
+  for (const log of latestLogByVehiclePosition.values()) {
     const list = tyreLogsByVehicle.get(log.vehicleId) ?? [];
     list.push({
       position: log.position,
