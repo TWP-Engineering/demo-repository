@@ -38,6 +38,11 @@ const serverEnvSchema = z
     RESEND_API_KEY: z.string().min(1),
     EMAIL_FROM: z.string().min(1),
     EMAIL_REPLY_TO: z.email(),
+
+    // Comma-separated list of addresses that receive checklist alert emails.
+    // Optional so a missing value only disables alerts rather than crashing
+    // the whole app - see src/lib/checklist-alerts.ts.
+    CHECKLIST_ALERT_EMAILS: z.string().optional(),
   })
   .superRefine((env, ctx) => {
     if (env.NEXT_PUBLIC_APP_ENV === "dev") {

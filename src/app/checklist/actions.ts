@@ -18,8 +18,14 @@ import {
   VEHICLE_CHECKLIST_SECTIONS,
   TRAILER_SECTIONS,
   checklistItemFieldName,
+  resolveItemLabel,
 } from "@/lib/vehicle-checklist-items";
-import { TOOLKIT_CHECKLIST_SECTIONS } from "@/lib/toolkit-checklist-items";
+import {
+  TOOLKIT_CHECKLIST_SECTIONS,
+  resolveToolkitItemLabel,
+} from "@/lib/toolkit-checklist-items";
+import { getFlaggedItems, sendChecklistAlertEmail } from "@/lib/checklist-alerts";
+import { formatDisplayDate } from "@/lib/utils";
 
 function optionalString(value: FormDataEntryValue | null): string | null {
   return typeof value === "string" && value.trim() !== "" ? value.trim() : null;
@@ -59,12 +65,21 @@ export async function submitVehicleChecklist(formData: FormData) {
   }
 
   const [vehicle] = await db
-    .select({ id: vehicles.id })
+    .select({ id: vehicles.id, registrationNumber: vehicles.registrationNumber })
     .from(vehicles)
     .where(eq(vehicles.id, vehicleId));
   if (!vehicle) {
     throw new Error("Vehicle not found.");
   }
+
+  const trailer = trailerId
+    ? (
+        await db
+          .select({ registrationNumber: vehicles.registrationNumber })
+          .from(vehicles)
+          .where(eq(vehicles.id, trailerId))
+      )[0]
+    : null;
 
   const sections = towingTrailer
     ? [...VEHICLE_CHECKLIST_SECTIONS, ...TRAILER_SECTIONS]
@@ -156,6 +171,20 @@ export async function submitVehicleChecklist(formData: FormData) {
     }
   });
 
+  await sendChecklistAlertEmail({
+    registrationNumber: vehicle.registrationNumber,
+    checklistLabel: `Vehicle Checklist (${checklistTypeRaw})`,
+    driverName,
+    checklistDate: formatDisplayDate(checklistDate),
+    tripName,
+    towingTrailerRegistration: trailer?.registrationNumber ?? null,
+    flaggedItems: getFlaggedItems(itemRows, (key) =>
+      resolveItemLabel(key, checklistTypeRaw)
+    ),
+    notesLabel: "Damages/Defects",
+    notesText: damagesNotes,
+  });
+
   revalidatePath("/dashboard");
 }
 
@@ -170,7 +199,7 @@ export async function submitToolkitChecklist(formData: FormData) {
   }
 
   const [vehicle] = await db
-    .select({ id: vehicles.id })
+    .select({ id: vehicles.id, registrationNumber: vehicles.registrationNumber })
     .from(vehicles)
     .where(eq(vehicles.id, vehicleId));
   if (!vehicle) {
@@ -196,6 +225,16 @@ export async function submitToolkitChecklist(formData: FormData) {
         ...row,
       }))
     );
+  });
+
+  await sendChecklistAlertEmail({
+    registrationNumber: vehicle.registrationNumber,
+    checklistLabel: "Toolkit Checklist",
+    driverName,
+    checklistDate: formatDisplayDate(checklistDate),
+    flaggedItems: getFlaggedItems(itemRows, resolveToolkitItemLabel),
+    notesLabel: "Notes",
+    notesText: notes,
   });
 
   revalidatePath("/dashboard");

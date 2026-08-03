@@ -105,3 +105,11 @@ export const TOOLKIT_CHECKLIST_SECTIONS: ChecklistSectionDef[] = [
     ],
   },
 ];
+
+export function resolveToolkitItemLabel(itemKey: string): string {
+  for (const section of TOOLKIT_CHECKLIST_SECTIONS) {
+    const item = section.items.find((i) => i.key === itemKey);
+    if (item) return item.label;
+  }
+  return itemKey;
+}
