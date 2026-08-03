@@ -20,6 +20,39 @@ export type TyreLogEntry = {
   loggedDate: string;
 };
 
+function tyreSignature(entry: TyreLogEntry): string {
+  return `${entry.size}|${entry.tyreType}|${entry.brand}|${entry.condition}`;
+}
+
+// Groups logged tyres by matching size/type/brand/condition and assigns each
+// group a color, largest group first - so a lone tyre that differs from the
+// other three always lands on red, the second color in the palette.
+const GROUP_COLOR_PALETTE = ["text-neutral-900", "text-red-600", "text-blue-600", "text-orange-500"];
+
+function colorByPosition(entries: TyreLogEntry[]): Map<string, string> {
+  const groups = new Map<string, TyreLogEntry[]>();
+  for (const entry of entries) {
+    const key = tyreSignature(entry);
+    const list = groups.get(key) ?? [];
+    list.push(entry);
+    groups.set(key, list);
+  }
+
+  const orderedKeys = [...groups.keys()].sort((a, b) => {
+    const sizeDiff = groups.get(b)!.length - groups.get(a)!.length;
+    if (sizeDiff !== 0) return sizeDiff;
+    return entries.findIndex((e) => tyreSignature(e) === a) - entries.findIndex((e) => tyreSignature(e) === b);
+  });
+
+  const result = new Map<string, string>();
+  orderedKeys.forEach((key, index) => {
+    for (const entry of groups.get(key)!) {
+      result.set(entry.position, GROUP_COLOR_PALETTE[index]);
+    }
+  });
+  return result;
+}
+
 export function TyreLogSummaryDialog({
   registrationNumber,
   latestLog,
@@ -34,6 +67,7 @@ export function TyreLogSummaryDialog({
   }
 
   const entryByPosition = new Map(latestLog.map((entry) => [entry.position, entry]));
+  const rowColorByPosition = colorByPosition(latestLog);
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -54,15 +88,16 @@ export function TyreLogSummaryDialog({
           <span className="text-muted-foreground text-xs font-medium">Condition</span>
           {TYRE_POSITION_LABELS.map((position) => {
             const entry = entryByPosition.get(position);
+            const color = rowColorByPosition.get(position);
             return (
               <Fragment key={position}>
-                <span className="font-medium whitespace-nowrap">{position}</span>
+                <span className={`font-medium whitespace-nowrap ${color ?? ""}`}>{position}</span>
                 {entry ? (
                   <>
-                    <span>{entry.size}</span>
-                    <span>{entry.tyreType}</span>
-                    <span>{entry.brand}</span>
-                    <span>{entry.condition}</span>
+                    <span className={color}>{entry.size}</span>
+                    <span className={color}>{entry.tyreType}</span>
+                    <span className={color}>{entry.brand}</span>
+                    <span className={color}>{entry.condition}</span>
                   </>
                 ) : (
                   <span className="text-muted-foreground col-span-4">Not logged</span>
