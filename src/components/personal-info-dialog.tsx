@@ -17,22 +17,13 @@ export type TeamMemberPersonalInfo = {
   team: string | null;
   role: string | null;
   employmentStatus: string | null;
-  gender: string | null;
   dateOfBirth: string | null;
-  identityNumber: string | null;
   passportNationality: string | null;
-  passportNumber: string | null;
-  passportDateOfIssue: string | null;
-  passportExpiry: string | null;
   phoneNumber: string | null;
   email: string | null;
-  marriage: string | null;
-  address: string | null;
-  contract: string | null;
   nextOfKin: string | null;
   contactKin: string | null;
   medicalAid: string | null;
-  bankDetails: string | null;
 };
 
 type FieldKey = keyof Omit<TeamMemberPersonalInfo, "id">;
@@ -41,22 +32,13 @@ const FIELDS: { key: FieldKey; label: string }[] = [
   { key: "team", label: "DEPARTMENT" },
   { key: "role", label: "ROLE" },
   { key: "employmentStatus", label: "EMPLOYMENT STATUS" },
-  { key: "gender", label: "GENDER" },
   { key: "dateOfBirth", label: "DATE OF BIRTH" },
-  { key: "identityNumber", label: "IDENTITY #" },
-  { key: "passportNationality", label: "PASSPORT NATIONALITY" },
-  { key: "passportNumber", label: "PASSPORT #" },
-  { key: "passportDateOfIssue", label: "PASSPORT DATE OF ISSUE" },
-  { key: "passportExpiry", label: "PASSPORT EXPIRY" },
+  { key: "passportNationality", label: "NATIONALITY" },
   { key: "phoneNumber", label: "PHONE NUMBER" },
   { key: "email", label: "EMAIL" },
-  { key: "marriage", label: "MARRIAGE" },
-  { key: "address", label: "ADDRESS" },
-  { key: "contract", label: "CONTRACT" },
   { key: "nextOfKin", label: "NEXT OF KIN" },
   { key: "contactKin", label: "CONTACT KIN" },
   { key: "medicalAid", label: "MEDICAL AID" },
-  { key: "bankDetails", label: "BANK DETAILS" },
 ];
 
 export function PersonalInfoDialog({

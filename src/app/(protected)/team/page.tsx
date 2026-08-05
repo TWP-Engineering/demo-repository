@@ -1,8 +1,9 @@
 import { db } from "@/db";
 import { teamMembers } from "@/db/schema";
 import { asc } from "drizzle-orm";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { TeamTable } from "@/components/team-table";
+import { AddTeamMemberDialog } from "@/components/add-team-member-dialog";
 
 export default async function TeamOverviewPage() {
   const members = await db
@@ -23,6 +24,9 @@ export default async function TeamOverviewPage() {
         <Card>
           <CardHeader>
             <CardTitle>Team</CardTitle>
+            <CardAction>
+              <AddTeamMemberDialog />
+            </CardAction>
           </CardHeader>
           <CardContent>
             <TeamTable members={members} />

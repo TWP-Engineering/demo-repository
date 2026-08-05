@@ -1,6 +1,7 @@
 // Canonical department display/sort order. Anything not in this list (e.g.
 // "Board", "Development") sorts after, alphabetically.
 export const DEPARTMENT_ORDER = [
+  "Board",
   "CEO",
   "CFO",
   "Fundraising",

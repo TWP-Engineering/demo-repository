@@ -9,22 +9,13 @@ const PERSONAL_INFO_FIELDS = [
   "team",
   "role",
   "employmentStatus",
-  "gender",
   "dateOfBirth",
-  "identityNumber",
   "passportNationality",
-  "passportNumber",
-  "passportDateOfIssue",
-  "passportExpiry",
   "phoneNumber",
   "email",
-  "marriage",
-  "address",
-  "contract",
   "nextOfKin",
   "contactKin",
   "medicalAid",
-  "bankDetails",
 ] as const;
 
 function optionalString(value: FormDataEntryValue | null): string | null {
@@ -46,6 +37,25 @@ export async function updateTeamMemberPersonalInfo(memberId: number, formData: F
     .update(teamMembers)
     .set({ ...values, updatedAt: new Date() })
     .where(eq(teamMembers.id, memberId));
+
+  revalidatePath("/team");
+}
+
+export async function addTeamMember(formData: FormData) {
+  const name = formData.get("name");
+  const surname = formData.get("surname");
+
+  if (typeof name !== "string" || !name.trim()) {
+    throw new Error("Enter a name.");
+  }
+  if (typeof surname !== "string" || !surname.trim()) {
+    throw new Error("Enter a surname.");
+  }
+
+  await db.insert(teamMembers).values({
+    name: name.trim(),
+    surname: surname.trim(),
+  });
 
   revalidatePath("/team");
 }
