@@ -2,14 +2,17 @@
 created_at: '2026-08-05T10:14:00.137615'
 username: johan_twp
 ---
-Work Log - Dev server setup, email preview fix, and tyre-log mileage/distance tracking
+Work Log - Dev server setup, tyre-log mileage tracking, trailer tyre logging, and dashboard header polish
 
 ## Overarching Goals
 
 Get local dev servers running cleanly, then extend the driver-facing Log
 Tyres form (built in a prior session) so drivers also record the vehicle's
-mileage at the moment a tyre is logged, and surface how far the vehicle has
-driven since on the fleet dashboard's tyre log summary popup.
+mileage at the moment a tyre is logged, surface how far the vehicle has
+driven since on the fleet dashboard's tyre log summary popup, extend the
+same Log Tyres flow to trailers (which use a different Left/Right position
+scheme and don't track mileage), and polish the Vehicles table's column
+headers.
 
 ## What Was Accomplished
 
@@ -76,6 +79,67 @@ Dashboard summary popup (`tyre-log-summary-dialog.tsx`,
 - All scratch Playwright scripts and screenshots were deleted after use;
   none were committed.
 
+### Dialog width fix
+The tyre log summary popup's "Mileage Covered" header and multi-word values
+like "Mud Terrain" were wrapping onto two lines at the dialog's default
+width. Widened `TyreLogSummaryDialog`'s `DialogContent` to `sm:max-w-2xl`
+and added `whitespace-nowrap` to every header and value cell in its grid.
+Verified live via screenshot, then committed separately (`9dedf8b`).
+
+### Trailer tyre logging
+Trailers use a different tyre layout (one left/right pair, no mileage
+tracking at all) rather than the vehicle's four-corner/mileage scheme, so
+the Log Tyres form and summary popup both needed to become asset-type-aware
+rather than assuming a vehicle:
+- `lib/tyres.ts` - new `TRAILER_TYRE_POSITION_LABELS` (`"Left Side"`,
+  `"Right Side"`).
+- `tyre-log-dialog.tsx` - `emptySlots`/`isSlotFilled` now take the active
+  position set and a `requireMileage` flag, derived from the selected
+  fleet item's `assetType`. Selecting a trailer swaps in the two-position
+  set, hides the Mileage field entirely, and relabels the duplicate button
+  "Use for both sides" (vehicles keep "Use for all 4 tyres"). Changing the
+  selected vehicle/trailer resets `slots` to match the new position set.
+- `driverinterface/actions.ts` - `submitTyreLog` now fetches the vehicle's
+  `assetType` first (rather than just its `id`) to determine the valid
+  position set and whether mileage is required, independently of whatever
+  the client sent. Trailer submissions store `mileage: null` and skip the
+  `recordMileageAndRefreshVehicle` call entirely (trailers don't have a
+  mileage column reading to update).
+- `trailers-table.tsx` - new `"tyreLog"` column ("Tyres"), reusing
+  `TyreLogSummaryDialog` with `positions={TRAILER_TYRE_POSITION_LABELS}` and
+  `showMileage={false}`.
+- `tyre-log-summary-dialog.tsx` - `TyreLogSummaryDialog` gained optional
+  `positions` (defaults to the vehicle's four-corner set) and `showMileage`
+  props, so the same component serves both tables: the "Mileage Covered"
+  column and its header are only rendered when `showMileage` is true, and
+  `currentMileage` became optional to match.
+- `dashboard/page.tsx` - passes the same `tyreLogsByVehicle` map (already
+  built from all `tyre_logs` rows regardless of asset type) into
+  `TrailersTable` as well as `VehiclesTable`.
+- Verified live end-to-end (read-only): selecting a real trailer
+  (`KDN662EC`) in the Log Tyres form showed the Left Side/Right Side grid
+  with no Mileage field, and "Use for both sides" correctly propagated a
+  filled slot to both positions - all confirmed without ever clicking
+  Submit.
+
+### Dashboard header polish
+- Documents/Maintenance History/Checklist History column headers on the
+  Vehicles table (already condensed to icon-only) now carry a native
+  `title` attribute matching each column's existing label, so hovering
+  shows the full name.
+- Replaced the Mileage column's text label with the same tyre icon used on
+  the driver interface's Log Tyres button (`/log-tyres-icon.png`, at the
+  user's suggestion), with a matching "Mileage" tooltip.
+- The icon initially rendered almost invisibly next to the bold Folder/
+  Wrench/ClipboardList lucide icons at the same `size-4` (16px) box - traced
+  to the icon's actual pixel content (a fully white, thin-lined silhouette)
+  reading with much less visual weight than the lucide icons' bold strokes
+  at small sizes. This is the same optical-footprint issue documented in an
+  earlier session for this exact icon on the driver interface button
+  (28px -> 36px, a ~1.29x compensation). Applied the same ratio here
+  (16px -> 20px, `size-5`), confirmed by screenshot comparison against the
+  other header icons before and after.
+
 ## Key Files Affected
 
 - `src/db/schema.ts` - `mileage_source` enum gained `'Tyre Log'`; `tyre_logs`
@@ -94,9 +158,24 @@ Dashboard summary popup (`tyre-log-summary-dialog.tsx`,
 - `src/app/(protected)/dashboard/page.tsx` - passes `log.mileage` through to
   each `TyreLogEntry`.
 - `src/components/vehicles-table.tsx` - passes `vehicle.currentMileage` into
-  `TyreLogSummaryDialog`.
+  `TyreLogSummaryDialog`; icon-only header `title` attributes; Mileage
+  column header now the tyre icon instead of text.
 - `package.json` / `package-lock.json` - added `@react-email/ui@6.9.0` (dev
   dependency, pinned to match `react-email@6.9.0`).
+- `src/lib/tyres.ts` - new `TRAILER_TYRE_POSITION_LABELS`.
+- `src/components/trailers-table.tsx` - new `"tyreLog"` column.
+- `src/components/tyre-log-dialog.tsx` (further changes beyond the mileage
+  field above) - asset-type-aware position set, mileage requirement, and
+  duplicate-button label.
+- `src/app/driverinterface/actions.ts` (further changes) - `submitTyreLog`
+  now derives valid positions and mileage requirement from the vehicle's
+  actual `assetType` fetched from the DB.
+- `src/components/tyre-log-summary-dialog.tsx` (further changes) - optional
+  `positions`/`showMileage` props; `currentMileage` made optional; dialog
+  widened to `sm:max-w-2xl` with `whitespace-nowrap` throughout to fix
+  header/value wrapping.
+- `src/app/(protected)/dashboard/page.tsx` (further changes) - passes
+  `tyreLogsByVehicle` into `TrailersTable`.
 
 ## Errors and Barriers
 
@@ -113,14 +192,20 @@ Dashboard summary popup (`tyre-log-summary-dialog.tsx`,
 
 ## What Comes Next
 
-- `CHECKLIST_ALERT_EMAILS` and this session's other local-only changes
-  aside, this feature has not yet been deployed - it only exists on `dev`
-  locally and via the applied migration on the shared database. A future
-  "deploy" request should promote it through `test` -> `main` as usual.
+- None of this session's changes have been deployed yet - they only exist on
+  `dev` locally (plus the applied migration on the shared database, which
+  `test`/`main` already read from). A future "deploy" request should promote
+  through `test` -> `main` as usual.
 - The "Mileage Covered" figure will read "-" for every tyre currently
   in the system, since no tyre log submitted before this session has a
   recorded mileage. It will only start showing real distances once drivers
-  submit new tyre logs through the updated form.
+  submit new tyre logs through the updated form. The same applies to
+  trailers' tyre summary (no mileage column there regardless, by design).
 - `JYX386EC`'s known test-data contamination (`landSupportName` = "Test
   Driver", two `dummy-invoice.txt` service log rows, ids 148/149) is still
   unresolved from a prior session - not touched this session either.
+- The Mileage column header icon is legible but still visually lighter than
+  the bold lucide icons beside it, even after the 16px -> 20px size bump -
+  the icon's thin white-line style is inherently less bold than a filled
+  lucide glyph. If it still reads as too faint in daily use, the next step
+  would be a bolder/thicker icon asset rather than further size increases.
