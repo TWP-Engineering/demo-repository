@@ -1,7 +1,9 @@
 "use server";
 
-import { eq } from "drizzle-orm";
+import { headers } from "next/headers";
+import { eq, inArray } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
+import { auth } from "@/lib/auth";
 import { db } from "@/db";
 import { teamMembers } from "@/db/schema";
 
@@ -56,6 +58,20 @@ export async function addTeamMember(formData: FormData) {
     name: name.trim(),
     surname: surname.trim(),
   });
+
+  revalidatePath("/team");
+}
+
+export async function deleteTeamMembers(ids: number[]) {
+  const session = await auth.api.getSession({ headers: await headers() });
+  if (!session) {
+    throw new Error("Not authenticated.");
+  }
+  if (ids.length === 0) {
+    throw new Error("No team members selected.");
+  }
+
+  await db.delete(teamMembers).where(inArray(teamMembers.id, ids));
 
   revalidatePath("/team");
 }

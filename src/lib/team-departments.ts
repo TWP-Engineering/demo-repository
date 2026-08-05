@@ -33,27 +33,55 @@ export function departmentSortIndex(bucket: string): number {
   return index === -1 ? DEPARTMENT_ORDER.length : index;
 }
 
-// Fixed solid-fill badge classes - one per department, assigned once and
-// never cycled, so a department's color never shifts as data changes.
-// Matches this app's existing badge convention (fleet-badges.tsx): a single
-// Tailwind shade plus whichever text color reads best on it, rather than
-// separate light/dark variants.
+// Soft, muted badge classes - one per department, assigned once and never
+// cycled, so a department's color never shifts as data changes. A light
+// tint + matching dark text reads calmer than a solid saturated fill,
+// especially now that this palette's main visible use is the wide section
+// divider bars rather than a small per-row badge.
 const DEPARTMENT_BADGE_CLASS: Record<string, string> = {
-  CEO: "bg-blue-600 text-white",
-  CFO: "bg-indigo-600 text-white",
-  Fundraising: "bg-orange-500 text-black",
-  Communications: "bg-emerald-600 text-white",
-  Logistics: "bg-amber-500 text-black",
-  Research: "bg-pink-500 text-white",
-  Operations: "bg-green-700 text-white",
-  Board: "bg-violet-600 text-white",
-  Development: "bg-red-600 text-white",
-  "Land Support": "bg-cyan-600 text-white",
-  Expeditionary: "bg-slate-500 text-white",
+  CEO: "bg-blue-100 text-blue-800",
+  CFO: "bg-indigo-100 text-indigo-800",
+  Fundraising: "bg-orange-100 text-orange-800",
+  Communications: "bg-emerald-100 text-emerald-800",
+  Logistics: "bg-amber-100 text-amber-800",
+  Research: "bg-pink-100 text-pink-800",
+  Operations: "bg-green-100 text-green-800",
+  Board: "bg-violet-100 text-violet-800",
+  Development: "bg-red-100 text-red-800",
+  "Land Support": "bg-cyan-100 text-cyan-800",
+  Expeditionary: "bg-slate-100 text-slate-800",
+  "Senior Management": "bg-violet-100 text-violet-800",
 };
 
 const FALLBACK_BADGE_CLASS = "bg-secondary text-secondary-foreground";
 
 export function departmentBadgeClassName(part: string): string {
   return DEPARTMENT_BADGE_CLASS[part] ?? FALLBACK_BADGE_CLASS;
+}
+
+// Shortened labels for the compact badge view only - the underlying stored
+// value and Personal Information's full DEPARTMENT field still show the
+// full name.
+const DEPARTMENT_ABBREVIATIONS: Record<string, string> = {
+  Communications: "COMS",
+  Operations: "OPS",
+  Logistics: "LOGS",
+  Research: "RSCH",
+  Development: "DEV",
+  Fundraising: "FUND",
+};
+
+export function departmentBadgeLabel(part: string): string {
+  return DEPARTMENT_ABBREVIATIONS[part] ?? part;
+}
+
+// Board/CEO/CFO share one section divider rather than three separate ones.
+const DIVIDER_GROUP_OVERRIDES: Record<string, string> = {
+  Board: "Senior Management",
+  CEO: "Senior Management",
+  CFO: "Senior Management",
+};
+
+export function dividerGroupLabel(bucket: string): string {
+  return DIVIDER_GROUP_OVERRIDES[bucket] ?? bucket;
 }
