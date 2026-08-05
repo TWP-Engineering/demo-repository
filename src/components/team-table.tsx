@@ -9,6 +9,11 @@ import { useColumnOrder } from "@/hooks/use-column-order";
 import { SortableColumnHead } from "@/components/sortable-column-head";
 import { PersonalInfoDialog } from "@/components/personal-info-dialog";
 import {
+  departmentBucket,
+  departmentSortIndex,
+  departmentColorClassName,
+} from "@/lib/team-departments";
+import {
   Table,
   TableBody,
   TableCell,
@@ -20,6 +25,7 @@ type TeamMember = InferSelectModel<typeof teamMembers>;
 
 type ColumnKey =
   | "name"
+  | "department"
   | "personalInfo"
   | "workContract"
   | "training"
@@ -29,6 +35,7 @@ type ColumnKey =
 
 const COLUMN_LABELS: Record<ColumnKey, string> = {
   name: "Name",
+  department: "Department",
   personalInfo: "Personal Information",
   workContract: "Work Contract",
   training: "Training",
@@ -57,11 +64,32 @@ function renderCell(key: ColumnKey, member: TeamMember) {
   switch (key) {
     case "name":
       return `${member.name} ${member.surname}`;
+    case "department": {
+      const bucket = departmentBucket(member.team);
+      return member.team ? (
+        <span className={departmentColorClassName(bucket)}>{member.team}</span>
+      ) : (
+        <span className="text-muted-foreground">—</span>
+      );
+    }
     case "personalInfo":
       return (
         <PersonalInfoDialog member={member} displayName={`${member.name} ${member.surname}`} />
       );
   }
+}
+
+function sortByDepartment(members: TeamMember[]): TeamMember[] {
+  return [...members].sort((a, b) => {
+    const bucketDiff =
+      departmentSortIndex(departmentBucket(a.team)) - departmentSortIndex(departmentBucket(b.team));
+    if (bucketDiff !== 0) return bucketDiff;
+
+    const bucketNameDiff = departmentBucket(a.team).localeCompare(departmentBucket(b.team));
+    if (bucketNameDiff !== 0) return bucketNameDiff;
+
+    return a.surname.localeCompare(b.surname) || a.name.localeCompare(b.name);
+  });
 }
 
 export function TeamTable({ members }: { members: TeamMember[] }) {
@@ -75,6 +103,8 @@ export function TeamTable({ members }: { members: TeamMember[] }) {
       </p>
     );
   }
+
+  const sortedMembers = sortByDepartment(members);
 
   return (
     <Table>
@@ -97,7 +127,7 @@ export function TeamTable({ members }: { members: TeamMember[] }) {
         </TableRow>
       </TableHeader>
       <TableBody>
-        {members.map((member) => (
+        {sortedMembers.map((member) => (
           <TableRow key={member.id}>
             {order.map((columnKey) => (
               <TableCell key={columnKey} className={cn(columnKey === "name" && "font-medium")}>
