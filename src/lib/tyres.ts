@@ -9,6 +9,11 @@ export const TYRE_POSITION_LABELS = [
   "Back Right",
 ] as const;
 
+// Trailers only have one axle-equivalent pair, and don't track mileage -
+// the Tyre Log form and summary use this set instead when a trailer is
+// selected.
+export const TRAILER_TYRE_POSITION_LABELS = ["Left Side", "Right Side"] as const;
+
 export const TYRE_SIZE_OPTIONS = [
   "265/75R16",
   "275/70R16",

@@ -252,6 +252,7 @@ export default async function DashboardPage() {
             <TrailersTable
               trailers={trailers}
               documentsByVehicle={documentsByVehicle}
+              tyreLogsByVehicle={tyreLogsByVehicle}
             />
           </CardContent>
         </Card>

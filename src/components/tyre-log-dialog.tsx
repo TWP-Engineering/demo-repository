@@ -14,6 +14,7 @@ import { cn } from "@/lib/utils";
 import { selectClassName } from "@/components/vehicle-checklist-form";
 import {
   TYRE_POSITION_LABELS,
+  TRAILER_TYRE_POSITION_LABELS,
   TYRE_SIZE_OPTIONS,
   TYRE_CONDITION_OPTIONS,
   TYRE_TYPE_OPTIONS,
@@ -35,8 +36,8 @@ function emptySlot(): TyreSlotState {
   return { mileage: "", size: "", isCustomSize: false, type: "", brand: "", condition: "" };
 }
 
-function emptySlots(): Record<string, TyreSlotState> {
-  return Object.fromEntries(TYRE_POSITION_LABELS.map((position) => [position, emptySlot()]));
+function emptySlots(positions: readonly string[]): Record<string, TyreSlotState> {
+  return Object.fromEntries(positions.map((position) => [position, emptySlot()]));
 }
 
 function isValidMileage(value: string): boolean {
@@ -46,9 +47,13 @@ function isValidMileage(value: string): boolean {
   return Number.isInteger(n) && n >= 0;
 }
 
-function isSlotFilled(slot: TyreSlotState): boolean {
+function isSlotFilled(slot: TyreSlotState, requireMileage: boolean): boolean {
   return Boolean(
-    isValidMileage(slot.mileage) && slot.size.trim() && slot.type && slot.brand && slot.condition
+    (!requireMileage || isValidMileage(slot.mileage)) &&
+      slot.size.trim() &&
+      slot.type &&
+      slot.brand &&
+      slot.condition
   );
 }
 
@@ -113,25 +118,31 @@ function TyreSlotFields({
   slot,
   onChange,
   onDuplicateToAll,
+  requireMileage,
+  duplicateLabel,
 }: {
   position: string;
   slot: TyreSlotState;
   onChange: (patch: Partial<TyreSlotState>) => void;
   onDuplicateToAll: () => void;
+  requireMileage: boolean;
+  duplicateLabel: string;
 }) {
   return (
     <div className="space-y-3">
       <div className="bg-muted rounded-md px-3 py-1.5 text-sm font-medium">{position}</div>
-      <div className="space-y-1">
-        <label className="text-muted-foreground text-xs">Mileage</label>
-        <Input
-          type="number"
-          inputMode="numeric"
-          value={slot.mileage}
-          onChange={(e) => onChange({ mileage: e.target.value })}
-          placeholder="Current mileage (km)"
-        />
-      </div>
+      {requireMileage && (
+        <div className="space-y-1">
+          <label className="text-muted-foreground text-xs">Mileage</label>
+          <Input
+            type="number"
+            inputMode="numeric"
+            value={slot.mileage}
+            onChange={(e) => onChange({ mileage: e.target.value })}
+            placeholder="Current mileage (km)"
+          />
+        </div>
+      )}
       <div className="space-y-1">
         <label className="text-muted-foreground text-xs">Size</label>
         <select
@@ -201,10 +212,10 @@ function TyreSlotFields({
             type="button"
             variant="outline"
             size="sm"
-            disabled={!isSlotFilled(slot)}
+            disabled={!isSlotFilled(slot, requireMileage)}
             onClick={onDuplicateToAll}
           >
-            Use for all 4 tyres
+            {duplicateLabel}
           </Button>
         </div>
       </div>
@@ -222,22 +233,37 @@ export function TyreLogDialog({
   const [open, setOpen] = useState(false);
   const [vehicleId, setVehicleId] = useState("");
   const [driverName, setDriverName] = useState("");
-  const [slots, setSlots] = useState<Record<string, TyreSlotState>>(emptySlots);
+  const [slots, setSlots] = useState<Record<string, TyreSlotState>>(() =>
+    emptySlots(TYRE_POSITION_LABELS)
+  );
   const [activePosition, setActivePosition] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
+
+  const isTrailer = fleet.find((v) => String(v.id) === vehicleId)?.assetType === "Trailer";
+  const positions = isTrailer ? TRAILER_TYRE_POSITION_LABELS : TYRE_POSITION_LABELS;
+  const requireMileage = !isTrailer;
+  const duplicateLabel = isTrailer ? "Use for both sides" : "Use for all 4 tyres";
 
   function handleOpenChange(nextOpen: boolean) {
     setOpen(nextOpen);
     if (nextOpen) {
       setVehicleId("");
       setDriverName("");
-      setSlots(emptySlots());
+      setSlots(emptySlots(TYRE_POSITION_LABELS));
       setActivePosition(null);
       setError(null);
       setSuccess(false);
     }
+  }
+
+  function handleVehicleChange(newVehicleId: string) {
+    setVehicleId(newVehicleId);
+    const asset = fleet.find((v) => String(v.id) === newVehicleId);
+    const nextPositions = asset?.assetType === "Trailer" ? TRAILER_TYRE_POSITION_LABELS : TYRE_POSITION_LABELS;
+    setSlots(emptySlots(nextPositions));
+    setActivePosition(null);
   }
 
   function updateSlot(position: string, patch: Partial<TyreSlotState>) {
@@ -246,9 +272,9 @@ export function TyreLogDialog({
 
   function handleDuplicateToAll(position: string) {
     const source = slots[position];
-    if (!isSlotFilled(source)) return;
+    if (!isSlotFilled(source, requireMileage)) return;
     setSlots(
-      Object.fromEntries(TYRE_POSITION_LABELS.map((p) => [p, { ...source }]))
+      Object.fromEntries(positions.map((p) => [p, { ...source }]))
     );
     setActivePosition(null);
   }
@@ -266,7 +292,7 @@ export function TyreLogDialog({
       return;
     }
 
-    const filledPositions = TYRE_POSITION_LABELS.filter((position) => {
+    const filledPositions = positions.filter((position) => {
       const slot = slots[position];
       return slot.mileage.trim() || slot.size.trim() || slot.type || slot.brand || slot.condition;
     });
@@ -277,7 +303,7 @@ export function TyreLogDialog({
     }
 
     for (const position of filledPositions) {
-      if (!isSlotFilled(slots[position])) {
+      if (!isSlotFilled(slots[position], requireMileage)) {
         setError(`Complete all fields for ${position}, or leave it fully blank.`);
         return;
       }
@@ -334,6 +360,8 @@ export function TyreLogDialog({
               slot={slots[activePosition]}
               onChange={(patch) => updateSlot(activePosition, patch)}
               onDuplicateToAll={() => handleDuplicateToAll(activePosition)}
+              requireMileage={requireMileage}
+              duplicateLabel={duplicateLabel}
             />
             <Button type="button" className="w-full" onClick={() => setActivePosition(null)}>
               Done
@@ -345,7 +373,7 @@ export function TyreLogDialog({
               <label className="text-muted-foreground text-xs">Vehicle / Trailer</label>
               <select
                 value={vehicleId}
-                onChange={(e) => setVehicleId(e.target.value)}
+                onChange={(e) => handleVehicleChange(e.target.value)}
                 className={selectClassName}
               >
                 <option value="" disabled>
@@ -373,11 +401,11 @@ export function TyreLogDialog({
             </p>
 
             <div className="grid grid-cols-2 gap-3">
-              {TYRE_POSITION_LABELS.map((position) => (
+              {positions.map((position) => (
                 <QuadrantButton
                   key={position}
                   position={position}
-                  filled={isSlotFilled(slots[position])}
+                  filled={isSlotFilled(slots[position], requireMileage)}
                   onClick={() => setActivePosition(position)}
                 />
               ))}

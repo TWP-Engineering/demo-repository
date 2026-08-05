@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Image from "next/image";
 import { GripVertical, Wrench, ClipboardList, Folder } from "lucide-react";
 import type { InferSelectModel } from "drizzle-orm";
 import type { vehicles, vehicleDocuments, serviceLogs } from "@/db/schema";
@@ -227,19 +228,42 @@ export function VehiclesTable({
                     <span className="flex-1 px-1">Rear Tyres</span>
                   </div>
                 ) : columnKey === "documents" ? (
-                  <span className="inline-flex items-center gap-1">
+                  <span
+                    className="inline-flex items-center gap-1"
+                    title={COLUMN_LABELS.documents}
+                  >
                     <GripVertical className="text-muted-foreground size-3.5 shrink-0" />
-                    <Folder className="size-4" aria-label="Documents" />
+                    <Folder className="size-4" aria-label={COLUMN_LABELS.documents} />
                   </span>
                 ) : columnKey === "serviceHistory" ? (
-                  <span className="inline-flex items-center gap-1">
+                  <span
+                    className="inline-flex items-center gap-1"
+                    title={COLUMN_LABELS.serviceHistory}
+                  >
                     <GripVertical className="text-muted-foreground size-3.5 shrink-0" />
-                    <Wrench className="size-4" aria-label="Maintenance History" />
+                    <Wrench className="size-4" aria-label={COLUMN_LABELS.serviceHistory} />
                   </span>
                 ) : columnKey === "checklistHistory" ? (
-                  <span className="inline-flex items-center gap-1">
+                  <span
+                    className="inline-flex items-center gap-1"
+                    title={COLUMN_LABELS.checklistHistory}
+                  >
                     <GripVertical className="text-muted-foreground size-3.5 shrink-0" />
-                    <ClipboardList className="size-4" aria-label="Checklist History" />
+                    <ClipboardList className="size-4" aria-label={COLUMN_LABELS.checklistHistory} />
+                  </span>
+                ) : columnKey === "mileage" ? (
+                  <span
+                    className="inline-flex items-center gap-1"
+                    title={COLUMN_LABELS.mileage}
+                  >
+                    <GripVertical className="text-muted-foreground size-3.5 shrink-0" />
+                    <Image
+                      src="/log-tyres-icon.png"
+                      alt={COLUMN_LABELS.mileage}
+                      width={20}
+                      height={20}
+                      className="size-5"
+                    />
                   </span>
                 ) : (
                   <span className="inline-flex items-center gap-1">

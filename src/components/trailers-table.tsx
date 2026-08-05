@@ -8,8 +8,10 @@ import { cn } from "@/lib/utils";
 import { useColumnOrder } from "@/hooks/use-column-order";
 import { SortableColumnHead } from "@/components/sortable-column-head";
 import { VehicleDocumentsDialog } from "@/components/vehicle-documents-dialog";
+import { TyreLogSummaryDialog, type TyreLogEntry } from "@/components/tyre-log-summary-dialog";
 import { ExpiryBadge, BoolBadge, DateExpiryBadge } from "@/components/fleet-badges";
 import { ArchiveAssetButton } from "@/components/archive-asset-button";
+import { TRAILER_TYRE_POSITION_LABELS } from "@/lib/tyres";
 import {
   Table,
   TableBody,
@@ -26,6 +28,7 @@ type ColumnKey =
   | "registration"
   | "purpose"
   | "documents"
+  | "tyreLog"
   | "location"
   | "licenseDisc"
   | "aaCarnet"
@@ -36,6 +39,7 @@ const COLUMN_LABELS: Record<ColumnKey, string> = {
   registration: "Registration",
   purpose: "Purpose",
   documents: "Documents",
+  tyreLog: "Tyres",
   location: "Location",
   licenseDisc: "License Disc",
   aaCarnet: "AA Carnet",
@@ -50,7 +54,8 @@ const COLUMN_ORDER_STORAGE_KEY = "trailers-table-column-order";
 function renderCell(
   key: ColumnKey,
   trailer: Vehicle,
-  documentsByVehicle: Map<number, VehicleDocument[]>
+  documentsByVehicle: Map<number, VehicleDocument[]>,
+  tyreLogsByVehicle: Map<number, TyreLogEntry[]>
 ) {
   switch (key) {
     case "registration":
@@ -64,6 +69,15 @@ function renderCell(
           registrationNumber={trailer.registrationNumber}
           documents={documentsByVehicle.get(trailer.id) ?? []}
           licenseDiscExpiry={trailer.licenseDiscExpiry}
+        />
+      );
+    case "tyreLog":
+      return (
+        <TyreLogSummaryDialog
+          registrationNumber={trailer.registrationNumber}
+          latestLog={tyreLogsByVehicle.get(trailer.id) ?? []}
+          positions={TRAILER_TYRE_POSITION_LABELS}
+          showMileage={false}
         />
       );
     case "location":
@@ -82,9 +96,11 @@ function renderCell(
 export function TrailersTable({
   trailers,
   documentsByVehicle,
+  tyreLogsByVehicle,
 }: {
   trailers: Vehicle[];
   documentsByVehicle: Map<number, VehicleDocument[]>;
+  tyreLogsByVehicle: Map<number, TyreLogEntry[]>;
 }) {
   const { order, moveColumn } = useColumnOrder(
     COLUMN_ORDER_STORAGE_KEY,
@@ -129,7 +145,7 @@ export function TrailersTable({
                 key={columnKey}
                 className={cn(columnKey === "registration" && "font-medium")}
               >
-                {renderCell(columnKey, t, documentsByVehicle)}
+                {renderCell(columnKey, t, documentsByVehicle, tyreLogsByVehicle)}
               </TableCell>
             ))}
             <TableCell>
