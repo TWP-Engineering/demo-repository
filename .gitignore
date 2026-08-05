@@ -35,6 +35,10 @@ yarn-error.log*
 .env.*.local
 !.env.example
 
+# source spreadsheets - may contain sensitive personal/financial/medical data,
+# never belongs in git history
+/Spreadsheets/
+
 # vercel
 .vercel
 
