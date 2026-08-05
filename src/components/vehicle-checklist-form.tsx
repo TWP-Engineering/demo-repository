@@ -774,9 +774,19 @@ export function VehicleChecklistForm({
 
       {error && <p className="text-destructive text-sm">{error}</p>}
 
-      <Button className="w-full" onClick={handleFinalSubmit} disabled={isPending}>
-        {isPending ? "Submitting..." : "Submit Checklist"}
-      </Button>
+      <div className="flex gap-2">
+        <Button
+          variant="outline"
+          className="flex-1"
+          onClick={() => setStep(3)}
+          disabled={isPending}
+        >
+          Back
+        </Button>
+        <Button className="flex-1" onClick={handleFinalSubmit} disabled={isPending}>
+          {isPending ? "Submitting..." : "Submit Checklist"}
+        </Button>
+      </div>
     </div>
   );
 }
