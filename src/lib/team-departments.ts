@@ -1,7 +1,8 @@
 // Canonical department display/sort order. Anything not in this list (e.g.
 // "Board", "Development") sorts after, alphabetically.
 export const DEPARTMENT_ORDER = [
-  "Management",
+  "CEO",
+  "CFO",
   "Fundraising",
   "Communications",
   "Logistics",
@@ -37,7 +38,8 @@ export function departmentSortIndex(bucket: string): number {
 // Tailwind shade plus whichever text color reads best on it, rather than
 // separate light/dark variants.
 const DEPARTMENT_BADGE_CLASS: Record<string, string> = {
-  Management: "bg-blue-600 text-white",
+  CEO: "bg-blue-600 text-white",
+  CFO: "bg-indigo-600 text-white",
   Fundraising: "bg-orange-500 text-black",
   Communications: "bg-emerald-600 text-white",
   Logistics: "bg-amber-500 text-black",
