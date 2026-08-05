@@ -10,6 +10,7 @@ import { useColumnOrder } from "@/hooks/use-column-order";
 import { SortableColumnHead } from "@/components/sortable-column-head";
 import { PersonalInfoDialog } from "@/components/personal-info-dialog";
 import { DepartmentBadge } from "@/components/department-badge";
+import { RoleBadges } from "@/components/role-badges";
 import {
   departmentBucket,
   departmentSortIndex,
@@ -17,9 +18,7 @@ import {
   departmentBadgeClassName,
   dividerGroupLabel,
 } from "@/lib/team-departments";
-import { highlightedRoleClassName } from "@/lib/team-roles";
 import { deleteTeamMembers } from "@/app/(protected)/team/actions";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover";
@@ -89,11 +88,12 @@ function renderCell(key: ColumnKey, member: TeamMember) {
   switch (key) {
     case "name":
       return `${member.name} ${member.surname}`;
-    case "role": {
-      if (!member.role) return <span className="text-muted-foreground">—</span>;
-      const roleClass = highlightedRoleClassName(member.role);
-      return roleClass ? <Badge className={roleClass}>{member.role}</Badge> : member.role;
-    }
+    case "role":
+      return member.role ? (
+        <RoleBadges role={member.role} />
+      ) : (
+        <span className="text-muted-foreground">—</span>
+      );
     case "department":
       return <DepartmentBadge team={member.team} />;
     case "personalInfo":

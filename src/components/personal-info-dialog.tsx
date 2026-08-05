@@ -10,7 +10,108 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { RoleBadges } from "@/components/role-badges";
+import { ROLE_OPTIONS } from "@/lib/team-roles";
+import { cn } from "@/lib/utils";
 import { updateTeamMemberPersonalInfo } from "@/app/(protected)/team/actions";
+
+function isKnownRole(value: string): boolean {
+  return (ROLE_OPTIONS as readonly string[]).includes(value);
+}
+
+// Uncontrolled-with-initial-value: internal state seeds once from `value`
+// (on mount - RolePicker remounts fresh each time the dialog re-enters edit
+// mode) and pushes combined changes up via onChange. A purely value-derived
+// version breaks the moment "Other" is enabled with empty text, since an
+// empty custom role contributes nothing to the serialized string and the
+// toggle would appear to revert on the next render.
+function RolePicker({
+  value,
+  onChange,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  const initialParts = value
+    .split("/")
+    .map((part) => part.trim())
+    .filter(Boolean);
+  const [selected, setSelected] = useState<Set<string>>(
+    () => new Set(initialParts.filter(isKnownRole))
+  );
+  const [otherEnabled, setOtherEnabled] = useState(() =>
+    initialParts.some((part) => !isKnownRole(part))
+  );
+  const [otherText, setOtherText] = useState(() =>
+    initialParts.filter((part) => !isKnownRole(part)).join("/")
+  );
+
+  function commit(nextSelected: Set<string>, nextOtherEnabled: boolean, nextOtherText: string) {
+    const combined = ROLE_OPTIONS.filter((role) => nextSelected.has(role)) as string[];
+    if (nextOtherEnabled && nextOtherText.trim()) combined.push(nextOtherText.trim());
+    onChange(combined.join("/"));
+  }
+
+  function toggleRole(role: string) {
+    const next = new Set(selected);
+    if (next.has(role)) next.delete(role);
+    else next.add(role);
+    setSelected(next);
+    commit(next, otherEnabled, otherText);
+  }
+
+  function toggleOther() {
+    const next = !otherEnabled;
+    setOtherEnabled(next);
+    commit(selected, next, otherText);
+  }
+
+  function handleOtherTextChange(text: string) {
+    setOtherText(text);
+    commit(selected, true, text);
+  }
+
+  return (
+    <div className="space-y-2">
+      <div className="flex flex-wrap gap-2">
+        {ROLE_OPTIONS.map((role) => (
+          <button
+            key={role}
+            type="button"
+            onClick={() => toggleRole(role)}
+            className={cn(
+              "rounded-md border px-2 py-1 text-xs transition-colors",
+              selected.has(role)
+                ? "border-primary bg-primary text-primary-foreground"
+                : "border-input bg-transparent hover:bg-accent"
+            )}
+          >
+            {role}
+          </button>
+        ))}
+        <button
+          type="button"
+          onClick={toggleOther}
+          className={cn(
+            "rounded-md border px-2 py-1 text-xs transition-colors",
+            otherEnabled
+              ? "border-primary bg-primary text-primary-foreground"
+              : "border-input bg-transparent hover:bg-accent"
+          )}
+        >
+          Other
+        </button>
+      </div>
+      {otherEnabled && (
+        <Input
+          value={otherText}
+          onChange={(e) => handleOtherTextChange(e.target.value)}
+          placeholder="Enter role"
+        />
+      )}
+    </div>
+  );
+}
 
 export type TeamMemberPersonalInfo = {
   id: number;
@@ -106,7 +207,14 @@ export function PersonalInfoDialog({
             {FIELDS.map(({ key, label }) => (
               <div key={key} className="space-y-1">
                 <label className="text-muted-foreground text-xs">{label}</label>
-                <Input value={values[key] ?? ""} onChange={(e) => updateField(key, e.target.value)} />
+                {key === "role" ? (
+                  <RolePicker value={values.role ?? ""} onChange={(v) => updateField("role", v)} />
+                ) : (
+                  <Input
+                    value={values[key] ?? ""}
+                    onChange={(e) => updateField(key, e.target.value)}
+                  />
+                )}
               </div>
             ))}
 
@@ -128,7 +236,11 @@ export function PersonalInfoDialog({
                 <Fragment key={key}>
                   <span className="text-muted-foreground font-medium">{label}</span>
                   {values[key] ? (
-                    <span>{values[key]}</span>
+                    key === "role" ? (
+                      <RoleBadges role={values.role!} />
+                    ) : (
+                      <span>{values[key]}</span>
+                    )
                   ) : (
                     <span className="text-red-600">Not Added Yet</span>
                   )}
