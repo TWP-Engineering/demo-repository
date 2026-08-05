@@ -9,14 +9,21 @@ export const DEPARTMENT_ORDER = [
   "Operations",
 ] as const;
 
+export function departmentParts(team: string | null): string[] {
+  if (!team) return [];
+  return team
+    .split("/")
+    .map((part) => part.trim())
+    .filter(Boolean);
+}
+
 // A handful of team members carry a compound value (e.g.
-// "Management/Fundraising") reflecting a hybrid role - bucket by the leading
-// department for sorting/color purposes while still displaying the full
-// original text.
+// "Management/Fundraising") reflecting a hybrid role - group by the
+// trailing department (their most specific/current assignment) while still
+// displaying and coloring every part of the original text.
 export function departmentBucket(team: string | null): string {
-  if (!team) return "Unassigned";
-  const first = team.split("/")[0].trim();
-  return first || "Unassigned";
+  const parts = departmentParts(team);
+  return parts.length > 0 ? parts[parts.length - 1] : "Unassigned";
 }
 
 export function departmentSortIndex(bucket: string): number {
@@ -24,20 +31,26 @@ export function departmentSortIndex(bucket: string): number {
   return index === -1 ? DEPARTMENT_ORDER.length : index;
 }
 
-// Fixed categorical palette (validated for CVD-safety and contrast against
-// this app's light/dark surfaces) - one hue per bucket, assigned in a fixed
-// order rather than cycled, so a department's color never shifts as data changes.
-const DEPARTMENT_COLOR_CLASS: Record<string, string> = {
-  Management: "text-[#2a78d6] dark:text-[#3987e5]",
-  Fundraising: "text-[#eb6834] dark:text-[#d95926]",
-  Communications: "text-[#1baf7a] dark:text-[#199e70]",
-  Logistics: "text-[#eda100] dark:text-[#c98500]",
-  Research: "text-[#e87ba4] dark:text-[#d55181]",
-  Operations: "text-[#008300] dark:text-[#008300]",
-  Board: "text-[#4a3aa7] dark:text-[#9085e9]",
-  Development: "text-[#e34948] dark:text-[#e66767]",
+// Fixed solid-fill badge classes - one per department, assigned once and
+// never cycled, so a department's color never shifts as data changes.
+// Matches this app's existing badge convention (fleet-badges.tsx): a single
+// Tailwind shade plus whichever text color reads best on it, rather than
+// separate light/dark variants.
+const DEPARTMENT_BADGE_CLASS: Record<string, string> = {
+  Management: "bg-blue-600 text-white",
+  Fundraising: "bg-orange-500 text-black",
+  Communications: "bg-emerald-600 text-white",
+  Logistics: "bg-amber-500 text-black",
+  Research: "bg-pink-500 text-white",
+  Operations: "bg-green-700 text-white",
+  Board: "bg-violet-600 text-white",
+  Development: "bg-red-600 text-white",
+  "Land Support": "bg-cyan-600 text-white",
+  Expeditionary: "bg-slate-500 text-white",
 };
 
-export function departmentColorClassName(bucket: string): string {
-  return DEPARTMENT_COLOR_CLASS[bucket] ?? "text-muted-foreground";
+const FALLBACK_BADGE_CLASS = "bg-secondary text-secondary-foreground";
+
+export function departmentBadgeClassName(part: string): string {
+  return DEPARTMENT_BADGE_CLASS[part] ?? FALLBACK_BADGE_CLASS;
 }

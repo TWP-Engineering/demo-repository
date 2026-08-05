@@ -8,11 +8,8 @@ import { cn } from "@/lib/utils";
 import { useColumnOrder } from "@/hooks/use-column-order";
 import { SortableColumnHead } from "@/components/sortable-column-head";
 import { PersonalInfoDialog } from "@/components/personal-info-dialog";
-import {
-  departmentBucket,
-  departmentSortIndex,
-  departmentColorClassName,
-} from "@/lib/team-departments";
+import { DepartmentBadge } from "@/components/department-badge";
+import { departmentBucket, departmentSortIndex } from "@/lib/team-departments";
 import {
   Table,
   TableBody,
@@ -64,14 +61,8 @@ function renderCell(key: ColumnKey, member: TeamMember) {
   switch (key) {
     case "name":
       return `${member.name} ${member.surname}`;
-    case "department": {
-      const bucket = departmentBucket(member.team);
-      return member.team ? (
-        <span className={departmentColorClassName(bucket)}>{member.team}</span>
-      ) : (
-        <span className="text-muted-foreground">—</span>
-      );
-    }
+    case "department":
+      return <DepartmentBadge team={member.team} />;
     case "personalInfo":
       return (
         <PersonalInfoDialog member={member} displayName={`${member.name} ${member.surname}`} />
