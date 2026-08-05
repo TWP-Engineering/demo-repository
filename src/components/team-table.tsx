@@ -21,8 +21,6 @@ type TeamMember = InferSelectModel<typeof teamMembers>;
 type ColumnKey =
   | "name"
   | "personalInfo"
-  | "medicalAid"
-  | "bankDetails"
   | "workContract"
   | "training"
   | "ticRescue"
@@ -32,8 +30,6 @@ type ColumnKey =
 const COLUMN_LABELS: Record<ColumnKey, string> = {
   name: "Name",
   personalInfo: "Personal Information",
-  medicalAid: "Medical Aid",
-  bankDetails: "Bank Details",
   workContract: "Work Contract",
   training: "Training",
   ticRescue: "TIC/Rescue.co",
@@ -43,8 +39,6 @@ const COLUMN_LABELS: Record<ColumnKey, string> = {
 
 // These columns have no data source yet - header only, filled in later.
 const BLANK_COLUMNS = new Set<ColumnKey>([
-  "medicalAid",
-  "bankDetails",
   "workContract",
   "training",
   "ticRescue",

@@ -31,12 +31,14 @@ export type TeamMemberPersonalInfo = {
   contract: string | null;
   nextOfKin: string | null;
   contactKin: string | null;
+  medicalAid: string | null;
+  bankDetails: string | null;
 };
 
 type FieldKey = keyof Omit<TeamMemberPersonalInfo, "id">;
 
 const FIELDS: { key: FieldKey; label: string }[] = [
-  { key: "team", label: "TEAM" },
+  { key: "team", label: "DEPARTMENT" },
   { key: "role", label: "ROLE" },
   { key: "employmentStatus", label: "EMPLOYMENT STATUS" },
   { key: "gender", label: "GENDER" },
@@ -53,6 +55,8 @@ const FIELDS: { key: FieldKey; label: string }[] = [
   { key: "contract", label: "CONTRACT" },
   { key: "nextOfKin", label: "NEXT OF KIN" },
   { key: "contactKin", label: "CONTACT KIN" },
+  { key: "medicalAid", label: "MEDICAL AID" },
+  { key: "bankDetails", label: "BANK DETAILS" },
 ];
 
 export function PersonalInfoDialog({

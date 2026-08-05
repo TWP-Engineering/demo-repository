@@ -23,6 +23,8 @@ const PERSONAL_INFO_FIELDS = [
   "contract",
   "nextOfKin",
   "contactKin",
+  "medicalAid",
+  "bankDetails",
 ] as const;
 
 function optionalString(value: FormDataEntryValue | null): string | null {

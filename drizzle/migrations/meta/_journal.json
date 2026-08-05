@@ -183,6 +183,13 @@
       "when": 1785927696852,
       "tag": "0025_add_team_members",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1785930113072,
+      "tag": "0026_add_team_medical_bank_fields",
+      "breakpoints": true
     }
   ]
 }

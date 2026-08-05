@@ -16,9 +16,9 @@ export function AppSidebar() {
   const pathname = usePathname();
 
   return (
-    <nav className="bg-card flex w-56 shrink-0 flex-col gap-1 border-r px-3 py-4">
-      <div className="px-3 pb-4">
-        <span className="text-lg font-semibold tracking-tight">TWP Dashboard</span>
+    <nav className="bg-card flex w-16 shrink-0 flex-col items-center gap-1 border-r py-4">
+      <div className="pb-4 text-center text-xs font-semibold tracking-tight" title="TWP Dashboard">
+        TWP
       </div>
       {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
         const isActive = pathname === href || pathname?.startsWith(`${href}/`);
@@ -26,15 +26,15 @@ export function AppSidebar() {
           <Link
             key={href}
             href={href}
+            title={label}
             className={cn(
-              "flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium transition-colors",
+              "flex items-center justify-center rounded-md p-2 transition-colors",
               isActive
                 ? "bg-primary text-primary-foreground"
                 : "text-muted-foreground hover:bg-accent hover:text-foreground"
             )}
           >
             <Icon className="size-4 shrink-0" />
-            {label}
           </Link>
         );
       })}

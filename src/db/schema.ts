@@ -223,6 +223,8 @@ export const teamMembers = pgTable('team_members', {
   contract: text('contract'),
   nextOfKin: text('next_of_kin'),
   contactKin: text('contact_kin'),
+  medicalAid: text('medical_aid'),
+  bankDetails: text('bank_details'),
 
   createdAt: timestamp('created_at').defaultNow().notNull(),
   updatedAt: timestamp('updated_at').defaultNow().notNull(),
