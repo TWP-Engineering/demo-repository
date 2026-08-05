@@ -2,7 +2,7 @@ import { pgTable, serial, varchar, integer, timestamp, date, text, boolean, pgEn
 import { relations } from "drizzle-orm";
 
 // Enums for standardized fields
-export const mileageSourceEnum = pgEnum('mileage_source', ['App Checklist', 'Manual Override', 'Service Invoice']);
+export const mileageSourceEnum = pgEnum('mileage_source', ['App Checklist', 'Manual Override', 'Service Invoice', 'Tyre Log']);
 export const assetTypeEnum = pgEnum('asset_type', ['Vehicle', 'Trailer']);
 export const documentTypeEnum = pgEnum('document_type', [
   'Registration Book',
@@ -177,6 +177,9 @@ export const tyreLogs = pgTable('tyre_logs', {
   tyreType: text('tyre_type').notNull(),
   brand: text('brand').notNull(),
   condition: text('condition').notNull(),
+  // Nullable because rows logged before this column existed have no recorded
+  // mileage; the app layer requires it for all new submissions.
+  mileage: integer('mileage'),
 
   submittedAt: timestamp('submitted_at').defaultNow().notNull(),
 });

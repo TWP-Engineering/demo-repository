@@ -18,6 +18,7 @@ export type TyreLogEntry = {
   brand: string;
   condition: string;
   loggedDate: string;
+  mileage: number | null;
 };
 
 function tyreSignature(entry: TyreLogEntry): string {
@@ -56,9 +57,11 @@ function colorByPosition(entries: TyreLogEntry[]): Map<string, string> {
 export function TyreLogSummaryDialog({
   registrationNumber,
   latestLog,
+  currentMileage,
 }: {
   registrationNumber: string;
   latestLog: TyreLogEntry[];
+  currentMileage: number;
 }) {
   const [open, setOpen] = useState(false);
 
@@ -84,12 +87,13 @@ export function TyreLogSummaryDialog({
         <DialogHeader>
           <DialogTitle>{registrationNumber} - Latest Tyre Log</DialogTitle>
         </DialogHeader>
-        <div className="grid grid-cols-[auto_1fr_1fr_1fr_1fr] gap-x-4 gap-y-2 text-sm">
+        <div className="grid grid-cols-[auto_1fr_1fr_1fr_1fr_1fr] gap-x-4 gap-y-2 text-sm">
           <span></span>
           <span className="text-muted-foreground text-xs font-medium">Size</span>
           <span className="text-muted-foreground text-xs font-medium">Type</span>
           <span className="text-muted-foreground text-xs font-medium">Brand</span>
           <span className="text-muted-foreground text-xs font-medium">Condition</span>
+          <span className="text-muted-foreground text-xs font-medium">Mileage Covered</span>
           {TYRE_POSITION_LABELS.map((position) => {
             const entry = entryByPosition.get(position);
             const color = rowColorByPosition.get(position);
@@ -102,9 +106,14 @@ export function TyreLogSummaryDialog({
                     <span className={color}>{entry.tyreType}</span>
                     <span className={color}>{entry.brand}</span>
                     <span className={color}>{entry.condition}</span>
+                    <span className={color}>
+                      {entry.mileage != null
+                        ? `${(currentMileage - entry.mileage).toLocaleString()} km`
+                        : "—"}
+                    </span>
                   </>
                 ) : (
-                  <span className="text-muted-foreground col-span-4">Not logged</span>
+                  <span className="text-muted-foreground col-span-5">Not logged</span>
                 )}
               </Fragment>
             );

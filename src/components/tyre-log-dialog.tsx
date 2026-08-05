@@ -23,6 +23,7 @@ import { submitTyreLog } from "@/app/driverinterface/actions";
 import { fleetOptionLabel, type DriverFleetOption } from "@/components/driver-interface-menu";
 
 type TyreSlotState = {
+  mileage: string;
   size: string;
   isCustomSize: boolean;
   type: string;
@@ -31,15 +32,24 @@ type TyreSlotState = {
 };
 
 function emptySlot(): TyreSlotState {
-  return { size: "", isCustomSize: false, type: "", brand: "", condition: "" };
+  return { mileage: "", size: "", isCustomSize: false, type: "", brand: "", condition: "" };
 }
 
 function emptySlots(): Record<string, TyreSlotState> {
   return Object.fromEntries(TYRE_POSITION_LABELS.map((position) => [position, emptySlot()]));
 }
 
+function isValidMileage(value: string): boolean {
+  const trimmed = value.trim();
+  if (!trimmed) return false;
+  const n = Number(trimmed);
+  return Number.isInteger(n) && n >= 0;
+}
+
 function isSlotFilled(slot: TyreSlotState): boolean {
-  return Boolean(slot.size.trim() && slot.type && slot.brand && slot.condition);
+  return Boolean(
+    isValidMileage(slot.mileage) && slot.size.trim() && slot.type && slot.brand && slot.condition
+  );
 }
 
 function ButtonSelect({
@@ -112,6 +122,16 @@ function TyreSlotFields({
   return (
     <div className="space-y-3">
       <div className="bg-muted rounded-md px-3 py-1.5 text-sm font-medium">{position}</div>
+      <div className="space-y-1">
+        <label className="text-muted-foreground text-xs">Mileage</label>
+        <Input
+          type="number"
+          inputMode="numeric"
+          value={slot.mileage}
+          onChange={(e) => onChange({ mileage: e.target.value })}
+          placeholder="Current mileage (km)"
+        />
+      </div>
       <div className="space-y-1">
         <label className="text-muted-foreground text-xs">Size</label>
         <select
@@ -248,7 +268,7 @@ export function TyreLogDialog({
 
     const filledPositions = TYRE_POSITION_LABELS.filter((position) => {
       const slot = slots[position];
-      return slot.size.trim() || slot.type || slot.brand || slot.condition;
+      return slot.mileage.trim() || slot.size.trim() || slot.type || slot.brand || slot.condition;
     });
 
     if (filledPositions.length === 0) {
@@ -271,6 +291,7 @@ export function TyreLogDialog({
       JSON.stringify(
         filledPositions.map((position) => ({
           position,
+          mileage: slots[position].mileage,
           size: slots[position].size,
           type: slots[position].type,
           brand: slots[position].brand,

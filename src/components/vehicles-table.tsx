@@ -133,6 +133,7 @@ function renderCell(
         <TyreLogSummaryDialog
           registrationNumber={vehicle.registrationNumber}
           latestLog={tyreLogsByVehicle.get(vehicle.id) ?? []}
+          currentMileage={vehicle.currentMileage}
         />
       );
     case "driver":

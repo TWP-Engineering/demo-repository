@@ -124,6 +124,7 @@ export default async function DashboardPage() {
       brand: log.brand,
       condition: log.condition,
       loggedDate: log.loggedDate,
+      mileage: log.mileage,
     });
     tyreLogsByVehicle.set(log.vehicleId, list);
   }

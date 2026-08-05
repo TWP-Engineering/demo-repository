@@ -3,6 +3,7 @@
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { vehicles, tyreLogs } from "@/db/schema";
+import { recordMileageAndRefreshVehicle } from "@/lib/mileage";
 import {
   TYRE_POSITION_LABELS,
   TYRE_CONDITION_OPTIONS,
@@ -22,6 +23,7 @@ type TyreLogInput = {
   type: string;
   brand: string;
   condition: string;
+  mileage: string;
 };
 
 function isValidTyreInput(value: unknown): value is TyreLogInput {
@@ -37,7 +39,11 @@ function isValidTyreInput(value: unknown): value is TyreLogInput {
     typeof v.brand === "string" &&
     (TYRE_BRAND_OPTIONS as readonly string[]).includes(v.brand) &&
     typeof v.condition === "string" &&
-    (TYRE_CONDITION_OPTIONS as readonly string[]).includes(v.condition)
+    (TYRE_CONDITION_OPTIONS as readonly string[]).includes(v.condition) &&
+    typeof v.mileage === "string" &&
+    v.mileage.trim().length > 0 &&
+    Number.isInteger(Number(v.mileage.trim())) &&
+    Number(v.mileage.trim()) >= 0
   );
 }
 
@@ -73,17 +79,27 @@ export async function submitTyreLog(formData: FormData) {
   }
 
   const loggedDate = new Date().toISOString().slice(0, 10);
+  const mileageForSubmission = Math.max(...tyres.map((tyre) => Number(tyre.mileage.trim())));
 
-  await db.insert(tyreLogs).values(
-    tyres.map((tyre) => ({
+  await db.transaction(async (tx) => {
+    await tx.insert(tyreLogs).values(
+      tyres.map((tyre) => ({
+        vehicleId,
+        driverName,
+        loggedDate,
+        position: tyre.position,
+        size: tyre.size.trim(),
+        tyreType: tyre.type,
+        brand: tyre.brand,
+        condition: tyre.condition,
+        mileage: Number(tyre.mileage.trim()),
+      }))
+    );
+
+    await recordMileageAndRefreshVehicle(tx, {
       vehicleId,
-      driverName,
-      loggedDate,
-      position: tyre.position,
-      size: tyre.size.trim(),
-      tyreType: tyre.type,
-      brand: tyre.brand,
-      condition: tyre.condition,
-    }))
-  );
+      mileage: mileageForSubmission,
+      source: "Tyre Log",
+    });
+  });
 }

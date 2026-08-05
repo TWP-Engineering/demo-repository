@@ -169,6 +169,13 @@
       "when": 1785768358066,
       "tag": "0023_add_service_invoice_type",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1785915821069,
+      "tag": "0024_add_tyre_log_mileage",
+      "breakpoints": true
     }
   ]
 }
