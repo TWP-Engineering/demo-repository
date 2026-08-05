@@ -83,6 +83,7 @@ export function DriverInterfaceMenu({
       <Button
         variant="ghost"
         size="sm"
+        className="!text-[#00271f] hover:!bg-neutral-100"
         onClick={() => {
           setView("menu");
           setSelectedId("");

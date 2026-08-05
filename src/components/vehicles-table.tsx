@@ -1,8 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import Image from "next/image";
-import { GripVertical, Wrench, ClipboardList, Folder } from "lucide-react";
+import { GripVertical, Wrench, ClipboardList, Folder, Gauge } from "lucide-react";
 import type { InferSelectModel } from "drizzle-orm";
 import type { vehicles, vehicleDocuments, serviceLogs } from "@/db/schema";
 import { cn } from "@/lib/utils";
@@ -253,17 +252,11 @@ export function VehiclesTable({
                   </span>
                 ) : columnKey === "mileage" ? (
                   <span
-                    className="inline-flex items-center gap-1"
+                    className="flex w-full items-center justify-center gap-1"
                     title={COLUMN_LABELS.mileage}
                   >
                     <GripVertical className="text-muted-foreground size-3.5 shrink-0" />
-                    <Image
-                      src="/log-tyres-icon.png"
-                      alt={COLUMN_LABELS.mileage}
-                      width={20}
-                      height={20}
-                      className="size-5"
-                    />
+                    <Gauge className="size-4" aria-label={COLUMN_LABELS.mileage} />
                   </span>
                 ) : (
                   <span className="inline-flex items-center gap-1">

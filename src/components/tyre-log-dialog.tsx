@@ -202,7 +202,7 @@ function TyreSlotFields({
       </div>
       <div className="space-y-1">
         <label className="text-muted-foreground text-xs">Condition</label>
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <ButtonSelect
             options={TYRE_CONDITION_OPTIONS}
             value={slot.condition}
