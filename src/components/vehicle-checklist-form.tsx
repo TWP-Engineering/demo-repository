@@ -2,18 +2,20 @@
 
 import { useState, useTransition } from "react";
 import type { ReactNode } from "react";
+import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
   VEHICLE_CHECKLIST_SECTIONS,
   TRAILER_SECTIONS,
   checklistItemFieldName,
+  resolveItemLabel,
   type ChecklistSectionDef,
 } from "@/lib/vehicle-checklist-items";
+import { TOOLKIT_CHECKLIST_SECTIONS, resolveToolkitItemLabel } from "@/lib/toolkit-checklist-items";
 import { COUNTRY_OPTIONS } from "@/lib/countries";
 import { formatDisplayDate } from "@/lib/utils";
-import { ToolkitChecklistForm } from "@/components/toolkit-checklist-form";
-import { submitVehicleChecklist } from "@/app/checklist/actions";
+import { submitVehicleChecklist, submitToolkitChecklist } from "@/app/checklist/actions";
 
 export type VehicleOption = {
   id: number;
@@ -144,18 +146,76 @@ export function ChecklistSection({
   );
 }
 
+function SummaryItemRow({
+  label,
+  checked,
+  comment,
+}: {
+  label: string;
+  checked: boolean;
+  comment: string;
+}) {
+  return (
+    <div className="border-b py-1.5 text-sm last:border-0">
+      <div className="flex items-start justify-between gap-2">
+        <span>{label}</span>
+        <span
+          className={
+            checked ? "shrink-0 font-medium text-emerald-600" : "text-muted-foreground shrink-0"
+          }
+        >
+          {checked ? "Yes" : "No"}
+        </span>
+      </div>
+      {comment && <p className="text-muted-foreground mt-0.5 text-xs">Comment: {comment}</p>}
+    </div>
+  );
+}
+
+function SummarySectionBlock({
+  section,
+  itemStates,
+  resolveLabel,
+}: {
+  section: ChecklistSectionDef;
+  itemStates: Record<string, ItemState>;
+  resolveLabel: (itemKey: string) => string;
+}) {
+  return (
+    <div className="space-y-1">
+      <SectionHeader>{section.label}</SectionHeader>
+      <div>
+        {section.items.map((item) => {
+          const state = itemStates[item.key] ?? { checked: false, comment: "" };
+          return (
+            <SummaryItemRow
+              key={item.key}
+              label={resolveLabel(item.key)}
+              checked={state.checked}
+              comment={state.comment}
+            />
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 export function VehicleChecklistForm({
   vehicles,
   trailers,
   vehicleId: fixedVehicleId,
   onSubmitted,
+  onCancel,
 }: {
   vehicles?: VehicleOption[];
   trailers?: VehicleOption[];
   vehicleId?: number;
   onSubmitted?: () => void;
+  onCancel?: () => void;
 }) {
-  const [step, setStep] = useState<1 | 2 | 3>(1);
+  const router = useRouter();
+  const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState(false);
@@ -180,6 +240,13 @@ export function VehicleChecklistForm({
   const [windshieldPhoto, setWindshieldPhoto] = useState<File | null>(null);
   const [damagesNotes, setDamagesNotes] = useState("");
 
+  const [toolkitDriverName, setToolkitDriverName] = useState("");
+  const [toolkitDate, setToolkitDate] = useState("");
+  const [toolkitItemStates, setToolkitItemStates] = useState<Record<string, ItemState>>(
+    emptyItemStates(TOOLKIT_CHECKLIST_SECTIONS)
+  );
+  const [toolkitNotes, setToolkitNotes] = useState("");
+
   function resetAll() {
     setStep(1);
     setSelectedVehicleId("");
@@ -196,9 +263,13 @@ export function VehicleChecklistForm({
     setTrailerItemStates(emptyItemStates(TRAILER_SECTIONS));
     setWindshieldPhoto(null);
     setDamagesNotes("");
+    setToolkitDriverName("");
+    setToolkitDate("");
+    setToolkitItemStates(emptyItemStates(TOOLKIT_CHECKLIST_SECTIONS));
+    setToolkitNotes("");
   }
 
-  function handleContinue() {
+  function handleContinueFromInfo() {
     if (vehicles && !selectedVehicleId) {
       setError("Choose a vehicle.");
       return;
@@ -227,15 +298,32 @@ export function VehicleChecklistForm({
     setStep(2);
   }
 
-  function handleSubmit() {
+  function handleCancel() {
     setError(null);
+    if (onCancel) {
+      onCancel();
+    } else {
+      router.push("/driverinterface");
+    }
+  }
 
-    const vehicleId = fixedVehicleId ?? Number(selectedVehicleId);
-    if (!Number.isInteger(vehicleId)) {
-      setError("Choose a vehicle.");
+  function handleContinueToToolkit() {
+    setError(null);
+    if (!toolkitDriverName) setToolkitDriverName(driverName);
+    if (!toolkitDate) setToolkitDate(date);
+    setStep(3);
+  }
+
+  function handleContinueToSummary() {
+    if (!toolkitDriverName.trim()) {
+      setError("Enter the driver's name.");
       return;
     }
+    setError(null);
+    setStep(4);
+  }
 
+  function buildVehicleFormData(vehicleId: number) {
     const resolvedLocation = country === "Other" ? otherCountry.trim() : country;
 
     const formData = new FormData();
@@ -263,12 +351,40 @@ export function VehicleChecklistForm({
         formData.set(checklistItemFieldName(key, "comment"), state.comment);
       }
     }
+    return formData;
+  }
+
+  function buildToolkitFormData(vehicleId: number) {
+    const formData = new FormData();
+    formData.set("vehicleId", String(vehicleId));
+    formData.set("driverName", toolkitDriverName);
+    formData.set("checklistDate", toolkitDate);
+    formData.set("notes", toolkitNotes);
+    for (const [key, state] of Object.entries(toolkitItemStates)) {
+      if (state.checked) formData.set(checklistItemFieldName(key, "checked"), "on");
+      formData.set(checklistItemFieldName(key, "comment"), state.comment);
+    }
+    return formData;
+  }
+
+  function handleFinalSubmit() {
+    setError(null);
+
+    const vehicleId = fixedVehicleId ?? Number(selectedVehicleId);
+    if (!Number.isInteger(vehicleId)) {
+      setError("Choose a vehicle.");
+      return;
+    }
+
+    const vehicleFormData = buildVehicleFormData(vehicleId);
+    const toolkitFormData = buildToolkitFormData(vehicleId);
 
     startTransition(async () => {
       try {
-        await submitVehicleChecklist(formData);
+        await submitVehicleChecklist(vehicleFormData);
+        await submitToolkitChecklist(toolkitFormData);
         onSubmitted?.();
-        setStep(3);
+        setSubmitted(true);
       } catch (err) {
         setError(
           err instanceof Error ? err.message : "Something went wrong. Please try again."
@@ -383,9 +499,121 @@ export function VehicleChecklistForm({
 
         {error && <p className="text-destructive text-sm">{error}</p>}
 
-        <Button className="w-full" onClick={handleContinue}>
+        <Button className="w-full" onClick={handleContinueFromInfo}>
           Continue
         </Button>
+      </div>
+    );
+  }
+
+  if (step === 2) {
+    return (
+      <div className="space-y-5">
+        <div className="bg-muted space-y-1 rounded-md px-3 py-2 text-sm">
+          <p>
+            <span className="text-muted-foreground">Driver:</span> {driverName}
+          </p>
+          <p>
+            <span className="text-muted-foreground">Location:</span>{" "}
+            {country === "Other" ? otherCountry : country}
+          </p>
+          <p>
+            <span className="text-muted-foreground">Trip:</span> {tripName}
+          </p>
+          <p>
+            <span className="text-muted-foreground">Mileage:</span> {mileage} km
+          </p>
+          <p>
+            <span className="text-muted-foreground">Type:</span> {checklistType}
+          </p>
+          <p>
+            <span className="text-muted-foreground">Date:</span> {formatDisplayDate(date)}
+          </p>
+        </div>
+
+        {VEHICLE_CHECKLIST_SECTIONS.map((section) => (
+          <ChecklistSection
+            key={section.key}
+            section={section}
+            checklistType={checklistType}
+            itemStates={itemStates}
+            onItemChange={(key, state) =>
+              setItemStates((prev) => ({ ...prev, [key]: state }))
+            }
+            windshieldPhoto={windshieldPhoto}
+            onWindshieldPhotoChange={setWindshieldPhoto}
+          />
+        ))}
+
+        <div className="flex items-center gap-2">
+          <input
+            type="checkbox"
+            className="size-4"
+            checked={towingTrailer}
+            onChange={(e) => setTowingTrailer(e.target.checked)}
+          />
+          <label className="text-sm">Towing a trailer?</label>
+        </div>
+
+        {towingTrailer && (
+          <>
+            {trailers && (
+              <Field label="Trailer registration">
+                <select
+                  value={trailerId}
+                  onChange={(e) => setTrailerId(e.target.value)}
+                  className={selectClassName}
+                >
+                  <option value="" disabled>
+                    Select a trailer
+                  </option>
+                  {trailers.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.registrationNumber}
+                      {t.callsign ? ` - ${t.callsign}` : ""}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            )}
+            {TRAILER_SECTIONS.map((section) => (
+              <ChecklistSection
+                key={section.key}
+                section={section}
+                checklistType={checklistType}
+                itemStates={trailerItemStates}
+                onItemChange={(key, state) =>
+                  setTrailerItemStates((prev) => ({ ...prev, [key]: state }))
+                }
+                windshieldPhoto={null}
+                onWindshieldPhotoChange={() => {}}
+              />
+            ))}
+          </>
+        )}
+
+        <div className="space-y-2">
+          <SectionHeader>
+            Any other damages/defects that were not listed above?
+          </SectionHeader>
+          <textarea
+            value={damagesNotes}
+            onChange={(e) => setDamagesNotes(e.target.value)}
+            rows={4}
+            className="border-input min-h-20 w-full rounded-md border bg-transparent px-3 py-2 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+          />
+        </div>
+
+        {error && <p className="text-destructive text-sm">{error}</p>}
+
+        <div className="flex gap-2">
+          <Button variant="outline" className="flex-1" onClick={handleCancel}>
+            Cancel
+          </Button>
+          <Button className="flex-1" onClick={handleContinueToToolkit}>
+            Continue
+          </Button>
+        </div>
       </div>
     );
   }
@@ -394,26 +622,72 @@ export function VehicleChecklistForm({
     return (
       <div className="space-y-5">
         <div className="bg-muted space-y-1 rounded-md px-3 py-2 text-sm">
-          <p className="font-medium">Vehicle Checklist submitted.</p>
+          <p className="font-medium">Vehicle Checklist complete.</p>
           <p className="text-muted-foreground text-xs">
             Now complete the Toolkit Checklist for this vehicle.
           </p>
         </div>
 
-        <ToolkitChecklistForm
-          vehicleId={fixedVehicleId ?? Number(selectedVehicleId)}
-          initialDriverName={driverName}
-          initialDate={date}
-          showOwnConfirmation={false}
-          onSubmitted={() => setSubmitted(true)}
-        />
+        <Field label="Driver Name">
+          <Input
+            value={toolkitDriverName}
+            onChange={(e) => setToolkitDriverName(e.target.value)}
+            placeholder="Driver's name"
+          />
+        </Field>
+        <Field label="Date">
+          <Input
+            type="date"
+            value={toolkitDate}
+            onChange={(e) => setToolkitDate(e.target.value)}
+          />
+        </Field>
+
+        {TOOLKIT_CHECKLIST_SECTIONS.map((section) => (
+          <ChecklistSection
+            key={section.key}
+            section={section}
+            checklistType="Pre-Expedition"
+            itemStates={toolkitItemStates}
+            onItemChange={(key, state) =>
+              setToolkitItemStates((prev) => ({ ...prev, [key]: state }))
+            }
+            windshieldPhoto={null}
+            onWindshieldPhotoChange={() => {}}
+          />
+        ))}
+
+        <div className="space-y-2">
+          <SectionHeader>Notes</SectionHeader>
+          <textarea
+            value={toolkitNotes}
+            onChange={(e) => setToolkitNotes(e.target.value)}
+            rows={4}
+            className="border-input min-h-20 w-full rounded-md border bg-transparent px-3 py-2 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+          />
+        </div>
+
+        {error && <p className="text-destructive text-sm">{error}</p>}
+
+        <div className="flex gap-2">
+          <Button variant="outline" className="flex-1" onClick={() => setStep(2)}>
+            Back
+          </Button>
+          <Button className="flex-1" onClick={handleContinueToSummary}>
+            View Summary
+          </Button>
+        </div>
       </div>
     );
   }
 
+  // step === 4: final review before submitting either checklist.
   return (
     <div className="space-y-5">
+      <h2 className="text-lg font-semibold">Review before submitting</h2>
+
       <div className="bg-muted space-y-1 rounded-md px-3 py-2 text-sm">
+        <p className="font-medium">Vehicle Checklist</p>
         <p>
           <span className="text-muted-foreground">Driver:</span> {driverName}
         </p>
@@ -436,88 +710,73 @@ export function VehicleChecklistForm({
       </div>
 
       {VEHICLE_CHECKLIST_SECTIONS.map((section) => (
-        <ChecklistSection
+        <SummarySectionBlock
           key={section.key}
           section={section}
-          checklistType={checklistType}
           itemStates={itemStates}
-          onItemChange={(key, state) =>
-            setItemStates((prev) => ({ ...prev, [key]: state }))
-          }
-          windshieldPhoto={windshieldPhoto}
-          onWindshieldPhotoChange={setWindshieldPhoto}
+          resolveLabel={(key) => resolveItemLabel(key, checklistType)}
         />
       ))}
 
-      <div className="flex items-center gap-2">
-        <input
-          type="checkbox"
-          className="size-4"
-          checked={towingTrailer}
-          onChange={(e) => setTowingTrailer(e.target.checked)}
-        />
-        <label className="text-sm">Towing a trailer?</label>
-      </div>
+      {windshieldPhoto && (
+        <p className="text-muted-foreground text-xs">
+          Windshield photo attached: {windshieldPhoto.name}
+        </p>
+      )}
 
       {towingTrailer && (
         <>
-          {trailers && (
-            <Field label="Trailer registration">
-              <select
-                value={trailerId}
-                onChange={(e) => setTrailerId(e.target.value)}
-                className={selectClassName}
-              >
-                <option value="" disabled>
-                  Select a trailer
-                </option>
-                {trailers.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.registrationNumber}
-                    {t.callsign ? ` - ${t.callsign}` : ""}
-                  </option>
-                ))}
-              </select>
-            </Field>
-          )}
+          <p className="text-sm font-medium">Trailer</p>
           {TRAILER_SECTIONS.map((section) => (
-            <ChecklistSection
+            <SummarySectionBlock
               key={section.key}
               section={section}
-              checklistType={checklistType}
               itemStates={trailerItemStates}
-              onItemChange={(key, state) =>
-                setTrailerItemStates((prev) => ({ ...prev, [key]: state }))
-              }
-              windshieldPhoto={null}
-              onWindshieldPhotoChange={() => {}}
+              resolveLabel={(key) => resolveItemLabel(key, checklistType)}
             />
           ))}
         </>
       )}
 
-      <div className="space-y-2">
-        <SectionHeader>
-          Any other damages/defects that were not listed above?
-        </SectionHeader>
-        <textarea
-          value={damagesNotes}
-          onChange={(e) => setDamagesNotes(e.target.value)}
-          rows={4}
-          className="border-input min-h-20 w-full rounded-md border bg-transparent px-3 py-2 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
-        />
+      {damagesNotes && (
+        <div className="space-y-1">
+          <SectionHeader>Damages/defects noted</SectionHeader>
+          <p className="text-sm">{damagesNotes}</p>
+        </div>
+      )}
+
+      <div className="bg-muted space-y-1 rounded-md px-3 py-2 text-sm">
+        <p className="font-medium">Toolkit Checklist</p>
+        <p>
+          <span className="text-muted-foreground">Driver:</span> {toolkitDriverName}
+        </p>
+        <p>
+          <span className="text-muted-foreground">Date:</span>{" "}
+          {formatDisplayDate(toolkitDate)}
+        </p>
       </div>
+
+      {TOOLKIT_CHECKLIST_SECTIONS.map((section) => (
+        <SummarySectionBlock
+          key={section.key}
+          section={section}
+          itemStates={toolkitItemStates}
+          resolveLabel={resolveToolkitItemLabel}
+        />
+      ))}
+
+      {toolkitNotes && (
+        <div className="space-y-1">
+          <SectionHeader>Toolkit notes</SectionHeader>
+          <p className="text-sm">{toolkitNotes}</p>
+        </div>
+      )}
 
       {error && <p className="text-destructive text-sm">{error}</p>}
 
-      <div className="flex gap-2">
-        <Button variant="outline" className="flex-1" onClick={() => setStep(1)}>
-          Back
-        </Button>
-        <Button className="flex-1" onClick={handleSubmit} disabled={isPending}>
-          {isPending ? "Submitting..." : "Submit Checklist"}
-        </Button>
-      </div>
+      <Button className="w-full" onClick={handleFinalSubmit} disabled={isPending}>
+        {isPending ? "Submitting..." : "Submit Checklist"}
+      </Button>
     </div>
   );
 }

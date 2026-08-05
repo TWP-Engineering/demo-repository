@@ -51,6 +51,7 @@ export function VehicleChecklistDialog({
           vehicleId={vehicleId}
           trailers={trailers}
           onSubmitted={() => router.refresh()}
+          onCancel={() => setOpen(false)}
         />
       </DialogContent>
     </Dialog>
