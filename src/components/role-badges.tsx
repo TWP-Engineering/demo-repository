@@ -1,11 +1,8 @@
 import { Badge } from "@/components/ui/badge";
-import { highlightedRoleClassName } from "@/lib/team-roles";
+import { highlightedRoleClassName, roleParts } from "@/lib/team-roles";
 
 export function RoleBadges({ role }: { role: string }) {
-  const parts = role
-    .split("/")
-    .map((part) => part.trim())
-    .filter(Boolean);
+  const parts = roleParts(role);
 
   return (
     <div className="flex flex-wrap gap-1">

@@ -11,7 +11,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { RoleBadges } from "@/components/role-badges";
-import { ROLE_OPTIONS } from "@/lib/team-roles";
+import { ROLE_OPTIONS, roleParts } from "@/lib/team-roles";
 import { cn } from "@/lib/utils";
 import { updateTeamMemberPersonalInfo } from "@/app/(protected)/team/actions";
 
@@ -32,10 +32,7 @@ function RolePicker({
   value: string;
   onChange: (value: string) => void;
 }) {
-  const initialParts = value
-    .split("/")
-    .map((part) => part.trim())
-    .filter(Boolean);
+  const initialParts = roleParts(value);
   const [selected, setSelected] = useState<Set<string>>(
     () => new Set(initialParts.filter(isKnownRole))
   );

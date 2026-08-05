@@ -31,3 +31,13 @@ export function highlightedRoleClassName(role: string | null): string | null {
   if (!role) return null;
   return HIGHLIGHTED_ROLE_CLASS[role.trim().toLowerCase()] ?? null;
 }
+
+// A person can hold multiple roles stored as a "/"-joined string (same
+// convention as compound departments) - split into individual role names.
+export function roleParts(role: string | null): string[] {
+  if (!role) return [];
+  return role
+    .split("/")
+    .map((part) => part.trim())
+    .filter(Boolean);
+}

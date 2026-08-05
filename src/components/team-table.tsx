@@ -18,6 +18,7 @@ import {
   departmentBadgeClassName,
   dividerGroupLabel,
 } from "@/lib/team-departments";
+import { roleParts } from "@/lib/team-roles";
 import { deleteTeamMembers } from "@/app/(protected)/team/actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -110,8 +111,6 @@ function filterableText(key: ColumnKey, member: TeamMember): string {
   switch (key) {
     case "name":
       return `${member.name} ${member.surname}`;
-    case "role":
-      return member.role ?? "";
     default:
       return "";
   }
@@ -239,7 +238,7 @@ function ColumnFilterIcon({
   );
 }
 
-function DepartmentFilterMenu({
+function SingleSelectFilterMenu({
   options,
   value,
   onChange,
@@ -305,6 +304,7 @@ export function TeamTable({ members }: { members: TeamMember[] }) {
   const [search, setSearch] = useState("");
   const [columnFilters, setColumnFilters] = useState<Partial<Record<ColumnKey, string>>>({});
   const [departmentFilter, setDepartmentFilter] = useState<string | null>(null);
+  const [roleFilter, setRoleFilter] = useState<string | null>(null);
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
 
   if (members.length === 0) {
@@ -319,6 +319,10 @@ export function TeamTable({ members }: { members: TeamMember[] }) {
     ...new Set(members.flatMap((m) => departmentParts(m.team))),
   ].sort((a, b) => departmentSortIndex(a) - departmentSortIndex(b) || a.localeCompare(b));
 
+  const roleOptions = [...new Set(members.flatMap((m) => roleParts(m.role)))].sort((a, b) =>
+    a.localeCompare(b)
+  );
+
   const visibleMembers = sortByDepartment(members).filter((member) => {
     const searchTerm = search.trim().toLowerCase();
     if (searchTerm) {
@@ -328,8 +332,11 @@ export function TeamTable({ members }: { members: TeamMember[] }) {
     if (departmentFilter && !departmentParts(member.team).includes(departmentFilter)) {
       return false;
     }
+    if (roleFilter && !roleParts(member.role).includes(roleFilter)) {
+      return false;
+    }
     for (const key of order) {
-      if (key === "name") continue;
+      if (key === "name" || key === "role") continue;
       const filterValue = columnFilters[key]?.trim().toLowerCase();
       if (!filterValue) continue;
       if (!filterableText(key, member).toLowerCase().includes(filterValue)) return false;
@@ -406,14 +413,22 @@ export function TeamTable({ members }: { members: TeamMember[] }) {
                     active={
                       columnKey === "name"
                         ? departmentFilter !== null
-                        : Boolean(columnFilters[columnKey]?.trim())
+                        : columnKey === "role"
+                          ? roleFilter !== null
+                          : Boolean(columnFilters[columnKey]?.trim())
                     }
                   >
                     {columnKey === "name" ? (
-                      <DepartmentFilterMenu
+                      <SingleSelectFilterMenu
                         options={departmentOptions}
                         value={departmentFilter}
                         onChange={setDepartmentFilter}
+                      />
+                    ) : columnKey === "role" ? (
+                      <SingleSelectFilterMenu
+                        options={roleOptions}
+                        value={roleFilter}
+                        onChange={setRoleFilter}
                       />
                     ) : (
                       <Input
