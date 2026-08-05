@@ -36,8 +36,8 @@ export default async function DriverInterfacePage() {
   }
 
   return (
-    <div className="min-h-screen p-4 sm:p-8">
-      <div className="mx-auto max-w-md space-y-4">
+    <div className="flex min-h-screen items-center justify-center p-4 sm:p-8">
+      <div className="mx-auto w-full max-w-md space-y-4">
         <Card className="!border-none !bg-white">
           <CardContent className="space-y-4">
             <div className="flex items-center justify-center gap-3">
