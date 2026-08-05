@@ -176,6 +176,13 @@
       "when": 1785915821069,
       "tag": "0024_add_tyre_log_mileage",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1785927696852,
+      "tag": "0025_add_team_members",
+      "breakpoints": true
     }
   ]
 }

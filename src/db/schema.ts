@@ -196,6 +196,38 @@ export const vehicleDocuments = pgTable('vehicle_documents', {
   uniqueIndex('vehicle_documents_vehicle_id_document_type_idx').on(table.vehicleId, table.documentType),
 ]);
 
+// 6. Team Members Table (Team Overview - imported from the "TWP Team List"
+// spreadsheet's "Team database 2026" tab, columns D-T). All fields besides
+// name/surname are free text and nullable - the source spreadsheet itself is
+// inconsistently formatted (mixed date/text/number cells), and these are
+// display/edit fields rather than ones driving calculations or alerts.
+export const teamMembers = pgTable('team_members', {
+  id: serial('id').primaryKey(),
+  name: varchar('name', { length: 100 }).notNull(),
+  surname: varchar('surname', { length: 100 }).notNull(),
+
+  team: text('team'),
+  role: text('role'),
+  employmentStatus: text('employment_status'),
+  gender: text('gender'),
+  dateOfBirth: text('date_of_birth'),
+  identityNumber: text('identity_number'),
+  passportNationality: text('passport_nationality'),
+  passportNumber: text('passport_number'),
+  passportDateOfIssue: text('passport_date_of_issue'),
+  passportExpiry: text('passport_expiry'),
+  phoneNumber: text('phone_number'),
+  email: text('email'),
+  marriage: text('marriage'),
+  address: text('address'),
+  contract: text('contract'),
+  nextOfKin: text('next_of_kin'),
+  contactKin: text('contact_kin'),
+
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+});
+
 // Relations Setup (For easy querying in Drizzle)
 export const vehiclesRelations = relations(vehicles, ({ many }) => ({
   mileageHistory: many(mileageHistory),

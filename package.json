@@ -9,6 +9,7 @@
     "lint": "eslint",
     "db:seed": "tsx src/db/seed.ts",
     "db:seed:admin": "tsx src/db/seed-admin.ts",
+    "db:seed:team": "tsx src/db/seed-team.ts",
     "email:dev": "email dev --dir src/emails/templates --port 3001"
   },
   "dependencies": {
