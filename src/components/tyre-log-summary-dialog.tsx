@@ -83,17 +83,17 @@ export function TyreLogSummaryDialog({
           {formatDisplayDate(mostRecentDate)}
         </button>
       </DialogTrigger>
-      <DialogContent>
+      <DialogContent className="sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>{registrationNumber} - Latest Tyre Log</DialogTitle>
         </DialogHeader>
         <div className="grid grid-cols-[auto_1fr_1fr_1fr_1fr_1fr] gap-x-4 gap-y-2 text-sm">
           <span></span>
-          <span className="text-muted-foreground text-xs font-medium">Size</span>
-          <span className="text-muted-foreground text-xs font-medium">Type</span>
-          <span className="text-muted-foreground text-xs font-medium">Brand</span>
-          <span className="text-muted-foreground text-xs font-medium">Condition</span>
-          <span className="text-muted-foreground text-xs font-medium">Mileage Covered</span>
+          <span className="text-muted-foreground text-xs font-medium whitespace-nowrap">Size</span>
+          <span className="text-muted-foreground text-xs font-medium whitespace-nowrap">Type</span>
+          <span className="text-muted-foreground text-xs font-medium whitespace-nowrap">Brand</span>
+          <span className="text-muted-foreground text-xs font-medium whitespace-nowrap">Condition</span>
+          <span className="text-muted-foreground text-xs font-medium whitespace-nowrap">Mileage Covered</span>
           {TYRE_POSITION_LABELS.map((position) => {
             const entry = entryByPosition.get(position);
             const color = rowColorByPosition.get(position);
@@ -102,11 +102,11 @@ export function TyreLogSummaryDialog({
                 <span className={`font-medium whitespace-nowrap ${color ?? ""}`}>{position}</span>
                 {entry ? (
                   <>
-                    <span className={color}>{entry.size}</span>
-                    <span className={color}>{entry.tyreType}</span>
-                    <span className={color}>{entry.brand}</span>
-                    <span className={color}>{entry.condition}</span>
-                    <span className={color}>
+                    <span className={`whitespace-nowrap ${color ?? ""}`}>{entry.size}</span>
+                    <span className={`whitespace-nowrap ${color ?? ""}`}>{entry.tyreType}</span>
+                    <span className={`whitespace-nowrap ${color ?? ""}`}>{entry.brand}</span>
+                    <span className={`whitespace-nowrap ${color ?? ""}`}>{entry.condition}</span>
+                    <span className={`whitespace-nowrap ${color ?? ""}`}>
                       {entry.mileage != null
                         ? `${(currentMileage - entry.mileage).toLocaleString()} km`
                         : "—"}
