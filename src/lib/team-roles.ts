@@ -9,7 +9,7 @@ export const ROLE_OPTIONS = [
   "Boat Captain",
   "Camp Manager",
   "Student Researcher",
-  "Research Manager",
+  "Manager",
 ] as const;
 
 // Each predetermined role gets a colored badge; anything else (legacy free
@@ -24,7 +24,7 @@ const HIGHLIGHTED_ROLE_CLASS: Record<string, string> = {
   "boat captain": "bg-lime-600 text-black",
   "camp manager": "bg-orange-600 text-white",
   "student researcher": "bg-cyan-600 text-white",
-  "research manager": "bg-indigo-600 text-white",
+  manager: "bg-indigo-600 text-white",
 };
 
 export function highlightedRoleClassName(role: string | null): string | null {
