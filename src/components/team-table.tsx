@@ -18,7 +18,7 @@ import {
   departmentBadgeClassName,
   dividerGroupLabel,
 } from "@/lib/team-departments";
-import { roleParts } from "@/lib/team-roles";
+import { roleParts, ROLE_OPTIONS } from "@/lib/team-roles";
 import { deleteTeamMembers } from "@/app/(protected)/team/actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -319,9 +319,7 @@ export function TeamTable({ members }: { members: TeamMember[] }) {
     ...new Set(members.flatMap((m) => departmentParts(m.team))),
   ].sort((a, b) => departmentSortIndex(a) - departmentSortIndex(b) || a.localeCompare(b));
 
-  const roleOptions = [...new Set(members.flatMap((m) => roleParts(m.role)))].sort((a, b) =>
-    a.localeCompare(b)
-  );
+  const roleOptions = [...ROLE_OPTIONS];
 
   const visibleMembers = sortByDepartment(members).filter((member) => {
     const searchTerm = search.trim().toLowerCase();
