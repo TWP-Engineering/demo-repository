@@ -25,6 +25,12 @@ export async function recordMileageAndRefreshVehicle(
     ...(dateRecorded ? { dateRecorded } : {}),
   });
 
+  // Tyre Log entries are kept in mileage history (they drive the "distance
+  // covered since logged" figure on the tyre log summary) but must not move
+  // the Fleet Overview's Mileage column - only a Service Invoice or a
+  // Checklist submission should do that.
+  if (source === "Tyre Log") return;
+
   // Ordered by id (insertion order), not dateRecorded: entries carry a
   // user-chosen date (sometimes date-only, sometimes backdated) that isn't a
   // reliable signal for "which entry was submitted most recently."
