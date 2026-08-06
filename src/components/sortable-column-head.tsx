@@ -10,6 +10,7 @@ export function SortableColumnHead<T extends string>({
   onDragStateChange,
   onReorder,
   alignRight,
+  className,
   children,
 }: {
   columnKey: T;
@@ -17,6 +18,7 @@ export function SortableColumnHead<T extends string>({
   onDragStateChange: (key: T | null) => void;
   onReorder: (from: T, to: T) => void;
   alignRight?: boolean;
+  className?: string;
   children: ReactNode;
 }) {
   return (
@@ -38,7 +40,8 @@ export function SortableColumnHead<T extends string>({
       className={cn(
         "cursor-grab select-none active:cursor-grabbing",
         alignRight && "text-right",
-        draggingKey === columnKey && "opacity-40"
+        draggingKey === columnKey && "opacity-40",
+        className
       )}
     >
       {children}

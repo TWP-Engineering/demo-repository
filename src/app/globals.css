@@ -125,3 +125,14 @@
     @apply bg-background text-foreground;
   }
 }
+
+/* Team Overview's table has its own scrollbar fixed to the bottom of the
+   viewport (see sticky-horizontal-scrollbar.tsx) - hide the table's native
+   one so there's only a single scrollbar to grab. */
+.team-table-scroll-container [data-slot="table-container"] {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.team-table-scroll-container [data-slot="table-container"]::-webkit-scrollbar {
+  display: none;
+}

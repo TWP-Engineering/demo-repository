@@ -112,6 +112,9 @@ function RolePicker({
 
 export type TeamMemberPersonalInfo = {
   id: number;
+  name: string;
+  surname: string;
+  nickname: string | null;
   team: string | null;
   role: string | null;
   employmentStatus: string | null;
@@ -127,6 +130,9 @@ export type TeamMemberPersonalInfo = {
 type FieldKey = keyof Omit<TeamMemberPersonalInfo, "id">;
 
 const FIELDS: { key: FieldKey; label: string }[] = [
+  { key: "name", label: "NAME" },
+  { key: "surname", label: "SURNAME" },
+  { key: "nickname", label: "NICKNAME" },
   { key: "team", label: "DEPARTMENT" },
   { key: "role", label: "ROLE" },
   { key: "employmentStatus", label: "EMPLOYMENT STATUS" },
@@ -142,9 +148,11 @@ const FIELDS: { key: FieldKey; label: string }[] = [
 export function PersonalInfoDialog({
   member,
   displayName,
+  trigger,
 }: {
   member: TeamMemberPersonalInfo;
   displayName: string;
+  trigger?: React.ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -190,9 +198,11 @@ export function PersonalInfoDialog({
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogTrigger asChild>
-        <button className="text-sm underline underline-offset-4 hover:no-underline">
-          View
-        </button>
+        {trigger ?? (
+          <button className="text-sm underline underline-offset-4 hover:no-underline">
+            View
+          </button>
+        )}
       </DialogTrigger>
       <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-xl">
         <DialogHeader>
@@ -229,20 +239,26 @@ export function PersonalInfoDialog({
         ) : (
           <div className="space-y-4">
             <div className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
-              {FIELDS.map(({ key, label }) => (
-                <Fragment key={key}>
-                  <span className="text-muted-foreground font-medium">{label}</span>
-                  {values[key] ? (
-                    key === "role" ? (
-                      <RoleBadges role={values.role!} />
+              {FIELDS.map(({ key, label }) => {
+                // No nickname is common and not worth flagging - unlike the
+                // other fields, just omit the line rather than show "Not
+                // Added Yet".
+                if (key === "nickname" && !values.nickname) return null;
+                return (
+                  <Fragment key={key}>
+                    <span className="text-muted-foreground font-medium">{label}</span>
+                    {values[key] ? (
+                      key === "role" ? (
+                        <RoleBadges role={values.role!} />
+                      ) : (
+                        <span>{values[key]}</span>
+                      )
                     ) : (
-                      <span>{values[key]}</span>
-                    )
-                  ) : (
-                    <span className="text-red-600">Not Added Yet</span>
-                  )}
-                </Fragment>
-              ))}
+                      <span className="text-red-600">Not Added Yet</span>
+                    )}
+                  </Fragment>
+                );
+              })}
             </div>
             <div className="flex justify-end">
               <Button variant="outline" size="sm" onClick={() => setEditing(true)}>

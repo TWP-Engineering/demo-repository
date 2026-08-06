@@ -1,16 +1,23 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { GripVertical, Filter } from "lucide-react";
 import type { InferSelectModel } from "drizzle-orm";
 import type { teamMembers } from "@/db/schema";
-import { cn } from "@/lib/utils";
+import { cn, formatMonthYear } from "@/lib/utils";
 import { useColumnOrder } from "@/hooks/use-column-order";
 import { SortableColumnHead } from "@/components/sortable-column-head";
+import { StickyHorizontalScrollbar } from "@/components/sticky-horizontal-scrollbar";
 import { PersonalInfoDialog } from "@/components/personal-info-dialog";
+import { WorkContractDialog } from "@/components/work-contract-dialog";
+import { RescueCoDialog } from "@/components/rescue-co-dialog";
+import { DivvyCardDialog } from "@/components/divvy-card-dialog";
 import { DepartmentBadge } from "@/components/department-badge";
 import { RoleBadges } from "@/components/role-badges";
+import { formatWorkContractRenewal } from "@/lib/team-contracts";
+import { expiryBadgeClassName, expiryBadgeLabel } from "@/lib/expiry-status";
+import { displayShortName } from "@/lib/team-names";
 import {
   departmentBucket,
   departmentSortIndex,
@@ -47,48 +54,65 @@ type ColumnKey =
   | "department"
   | "personalInfo"
   | "workContract"
-  | "training"
-  | "ticRescue"
+  | "wildmedix"
+  | "tic"
+  | "swift"
+  | "rescueCo"
   | "divvyCards"
   | "tdcMedicals";
 
 const COLUMN_LABELS: Record<ColumnKey, string> = {
-  name: "Department",
+  name: "",
   role: "Role",
   department: "Department",
   personalInfo: "Personal Information",
   workContract: "Work Contract",
-  training: "Training",
-  ticRescue: "TIC/Rescue.co",
+  wildmedix: "Wildmedix",
+  tic: "TIC",
+  swift: "SWIFT",
+  rescueCo: "Rescue.co",
   divvyCards: "Divvy Cards",
   tdcMedicals: "TDC Medicals",
 };
 
 // These columns have no data source yet - header only, filled in later.
-const BLANK_COLUMNS = new Set<ColumnKey>([
-  "workContract",
-  "training",
-  "ticRescue",
-  "divvyCards",
-  "tdcMedicals",
-]);
+const BLANK_COLUMNS = new Set<ColumnKey>(["tic", "swift", "tdcMedicals"]);
+
+const RESCUE_CO_WARNING_THRESHOLD_DAYS = 14;
+const DIVVY_CARD_WARNING_THRESHOLD_DAYS = 60;
 
 const DEFAULT_COLUMN_ORDER = Object.keys(COLUMN_LABELS) as ColumnKey[];
 
 const COLUMN_ORDER_STORAGE_KEY = "team-table-column-order";
 
 // Temporarily hidden from Team Overview - department is now shown via the
-// section dividers instead. Column definition/data wiring stays intact for
-// when it's re-enabled.
-const HIDDEN_COLUMNS = new Set<ColumnKey>(["department"]);
+// section dividers instead, role is filterable from the toolbar without its
+// own column, and personal info opens from the person's name instead of a
+// dedicated column. Column definitions/data wiring stay intact in case any
+// of these are re-enabled.
+const HIDDEN_COLUMNS = new Set<ColumnKey>(["department", "role", "personalInfo"]);
 
 function renderCell(key: ColumnKey, member: TeamMember) {
   if (BLANK_COLUMNS.has(key)) {
     return <span className="text-muted-foreground">—</span>;
   }
+  const displayName = `${member.name} ${member.surname}`;
   switch (key) {
     case "name":
-      return `${member.name} ${member.surname}`;
+      return (
+        <PersonalInfoDialog
+          member={member}
+          displayName={displayName}
+          trigger={
+            <button
+              type="button"
+              className="text-left hover:underline underline-offset-4"
+            >
+              {displayShortName(member.name, member.surname, member.nickname)}
+            </button>
+          }
+        />
+      );
     case "role":
       return member.role ? (
         <RoleBadges role={member.role} />
@@ -98,9 +122,87 @@ function renderCell(key: ColumnKey, member: TeamMember) {
     case "department":
       return <DepartmentBadge team={member.team} />;
     case "personalInfo":
+      return <PersonalInfoDialog member={member} displayName={displayName} />;
+    case "workContract": {
+      const renewal = formatWorkContractRenewal(member.workContractSignedDate);
       return (
-        <PersonalInfoDialog member={member} displayName={`${member.name} ${member.surname}`} />
+        <WorkContractDialog
+          memberId={member.id}
+          displayName={displayName}
+          fileName={member.workContractFileName}
+          trigger={
+            <button type="button" className="text-left hover:underline underline-offset-4">
+              {renewal ?? <span className="text-muted-foreground">Not added yet</span>}
+            </button>
+          }
+        />
       );
+    }
+    case "wildmedix": {
+      const due = member.wildmedixRefresherDueDate;
+      return due ? (
+        <span>{formatMonthYear(due)}</span>
+      ) : (
+        <span className="text-muted-foreground">Not added yet</span>
+      );
+    }
+    case "rescueCo": {
+      const expiry = member.rescueCoExpiryDate;
+      return (
+        <RescueCoDialog
+          member={member}
+          displayName={displayName}
+          trigger={
+            expiry ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className={cn(
+                  expiryBadgeClassName(expiry, RESCUE_CO_WARNING_THRESHOLD_DAYS),
+                  "border-transparent hover:opacity-90"
+                )}
+              >
+                {expiryBadgeLabel(expiry)}
+              </Button>
+            ) : (
+              <button type="button" className="text-left text-muted-foreground hover:underline underline-offset-4">
+                Not added yet
+              </button>
+            )
+          }
+        />
+      );
+    }
+    case "divvyCards": {
+      const expiry = member.divvyCardExpiryDate;
+      return (
+        <DivvyCardDialog
+          memberId={member.id}
+          displayName={displayName}
+          expiryDate={expiry}
+          trigger={
+            expiry ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className={cn(
+                  expiryBadgeClassName(expiry, DIVVY_CARD_WARNING_THRESHOLD_DAYS),
+                  "border-transparent hover:opacity-90"
+                )}
+              >
+                {expiryBadgeLabel(expiry)}
+              </Button>
+            ) : (
+              <button type="button" className="text-left text-muted-foreground hover:underline underline-offset-4">
+                Not added yet
+              </button>
+            )
+          }
+        />
+      );
+    }
   }
 }
 
@@ -124,6 +226,18 @@ const PINNED_TOP_IDS = new Set<number>([
   5, // Matthew Victor Sousa - Development
 ]);
 
+// Within the Operations bucket, people sort by their most senior matching
+// role before falling back to alphabetical - roles not in this list (or no
+// role at all) sort after all four.
+const ROLE_PRIORITY_ORDER = ["Manager", "Expedition Lead", "Boat Captain", "Land Support"];
+
+function rolePriorityIndex(role: string | null): number {
+  const indices = roleParts(role)
+    .map((part) => ROLE_PRIORITY_ORDER.indexOf(part))
+    .filter((i) => i !== -1);
+  return indices.length > 0 ? Math.min(...indices) : ROLE_PRIORITY_ORDER.length;
+}
+
 function sortByDepartment(members: TeamMember[]): TeamMember[] {
   return [...members].sort((a, b) => {
     const bucketDiff =
@@ -137,7 +251,21 @@ function sortByDepartment(members: TeamMember[]): TeamMember[] {
     const bPinned = PINNED_TOP_IDS.has(b.id);
     if (aPinned !== bPinned) return aPinned ? -1 : 1;
 
+    const roleDiff = rolePriorityIndex(a.role) - rolePriorityIndex(b.role);
+    if (roleDiff !== 0) return roleDiff;
+
     return a.surname.localeCompare(b.surname) || a.name.localeCompare(b.name);
+  });
+}
+
+// Soonest expiry first; people with no Rescue.co expiry date recorded sort
+// to the end rather than to the (arbitrary) front.
+function sortByRescueCoExpiry(members: TeamMember[]): TeamMember[] {
+  return [...members].sort((a, b) => {
+    if (!a.rescueCoExpiryDate && !b.rescueCoExpiryDate) return 0;
+    if (!a.rescueCoExpiryDate) return 1;
+    if (!b.rescueCoExpiryDate) return -1;
+    return a.rescueCoExpiryDate.localeCompare(b.rescueCoExpiryDate);
   });
 }
 
@@ -238,6 +366,34 @@ function ColumnFilterIcon({
   );
 }
 
+function FilterButton({
+  label,
+  active,
+  children,
+}: {
+  label: string;
+  active: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          className={cn(
+            "inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-sm transition-colors hover:bg-accent",
+            active ? "border-primary text-primary" : "border-input text-muted-foreground"
+          )}
+        >
+          <Filter className="size-3.5" />
+          {label}
+        </button>
+      </PopoverTrigger>
+      <PopoverContent align="start">{children}</PopoverContent>
+    </Popover>
+  );
+}
+
 function SingleSelectFilterMenu({
   options,
   value,
@@ -294,18 +450,26 @@ function withDividers(members: TeamMember[]): RenderRow[] {
   return rows;
 }
 
-export function TeamTable({ members }: { members: TeamMember[] }) {
+export function TeamTable({
+  members,
+  addMemberSlot,
+}: {
+  members: TeamMember[];
+  addMemberSlot?: React.ReactNode;
+}) {
   const { order: fullOrder, moveColumn } = useColumnOrder(
     COLUMN_ORDER_STORAGE_KEY,
     DEFAULT_COLUMN_ORDER
   );
   const order = fullOrder.filter((columnKey) => !HIDDEN_COLUMNS.has(columnKey));
+  const tableWrapperRef = useRef<HTMLDivElement>(null);
   const [draggingKey, setDraggingKey] = useState<ColumnKey | null>(null);
   const [search, setSearch] = useState("");
   const [columnFilters, setColumnFilters] = useState<Partial<Record<ColumnKey, string>>>({});
   const [departmentFilter, setDepartmentFilter] = useState<string | null>(null);
   const [roleFilter, setRoleFilter] = useState<string | null>(null);
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
+  const [sortMode, setSortMode] = useState<"department" | "rescueCoExpiry">("department");
 
   if (members.length === 0) {
     return (
@@ -317,14 +481,26 @@ export function TeamTable({ members }: { members: TeamMember[] }) {
 
   const departmentOptions = [
     ...new Set(members.flatMap((m) => departmentParts(m.team))),
-  ].sort((a, b) => departmentSortIndex(a) - departmentSortIndex(b) || a.localeCompare(b));
+  ]
+    .filter((part) => !["Board", "CEO", "CFO"].includes(part))
+    .sort((a, b) => departmentSortIndex(a) - departmentSortIndex(b) || a.localeCompare(b));
 
   const roleOptions = [...ROLE_OPTIONS];
 
-  const visibleMembers = sortByDepartment(members).filter((member) => {
+  const rescueCoExpiryOptions = [
+    ...new Set(members.map((m) => m.rescueCoExpiryDate).filter((d): d is string => Boolean(d))),
+  ].sort();
+
+  const sortedMembers =
+    sortMode === "rescueCoExpiry" ? sortByRescueCoExpiry(members) : sortByDepartment(members);
+
+  const visibleMembers = sortedMembers.filter((member) => {
     const searchTerm = search.trim().toLowerCase();
     if (searchTerm) {
-      const name = `${member.name} ${member.surname}`.toLowerCase();
+      const name = [member.name, member.nickname, member.surname]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase();
       if (!name.includes(searchTerm)) return false;
     }
     if (departmentFilter && !departmentParts(member.team).includes(departmentFilter)) {
@@ -376,18 +552,30 @@ export function TeamTable({ members }: { members: TeamMember[] }) {
           placeholder="Search team members..."
           className="max-w-xs"
         />
+        <FilterButton label="Department" active={departmentFilter !== null}>
+          <SingleSelectFilterMenu
+            options={departmentOptions}
+            value={departmentFilter}
+            onChange={setDepartmentFilter}
+          />
+        </FilterButton>
+        <FilterButton label="Role" active={roleFilter !== null}>
+          <SingleSelectFilterMenu options={roleOptions} value={roleFilter} onChange={setRoleFilter} />
+        </FilterButton>
         {selectedIds.size > 0 && (
           <DeleteSelectedButton
             selectedIds={[...selectedIds]}
             onDeleted={() => setSelectedIds(new Set())}
           />
         )}
+        <div className="ml-auto">{addMemberSlot}</div>
       </div>
 
+      <div ref={tableWrapperRef} className="team-table-scroll-container">
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead className="w-8">
+            <TableHead className="sticky left-0 z-20 w-8 bg-background">
               <input
                 type="checkbox"
                 className="size-4"
@@ -403,43 +591,51 @@ export function TeamTable({ members }: { members: TeamMember[] }) {
                 draggingKey={draggingKey}
                 onDragStateChange={setDraggingKey}
                 onReorder={moveColumn}
+                className={columnKey === "name" ? "sticky left-8 z-20 border-r bg-background" : undefined}
               >
                 <span className="inline-flex items-center gap-1">
                   <GripVertical className="text-muted-foreground size-3.5 shrink-0" />
                   {COLUMN_LABELS[columnKey]}
-                  <ColumnFilterIcon
-                    active={
-                      columnKey === "name"
-                        ? departmentFilter !== null
-                        : columnKey === "role"
-                          ? roleFilter !== null
-                          : Boolean(columnFilters[columnKey]?.trim())
-                    }
-                  >
-                    {columnKey === "name" ? (
-                      <SingleSelectFilterMenu
-                        options={departmentOptions}
-                        value={departmentFilter}
-                        onChange={setDepartmentFilter}
-                      />
-                    ) : columnKey === "role" ? (
-                      <SingleSelectFilterMenu
-                        options={roleOptions}
-                        value={roleFilter}
-                        onChange={setRoleFilter}
-                      />
-                    ) : (
-                      <Input
-                        value={columnFilters[columnKey] ?? ""}
-                        onChange={(e) =>
-                          setColumnFilters((prev) => ({ ...prev, [columnKey]: e.target.value }))
-                        }
-                        placeholder="Filter..."
-                        className="h-8 text-xs"
-                        autoFocus
-                      />
-                    )}
-                  </ColumnFilterIcon>
+                  {columnKey === "rescueCo" ? (
+                    <ColumnFilterIcon active={sortMode === "rescueCoExpiry"}>
+                      <div className="space-y-0.5">
+                        <button
+                          type="button"
+                          onClick={() => setSortMode("department")}
+                          className={cn(
+                            "block w-full rounded px-2 py-1 text-left text-sm hover:bg-accent",
+                            sortMode === "department" && "font-semibold"
+                          )}
+                        >
+                          All
+                        </button>
+                        {rescueCoExpiryOptions.map((expiry) => (
+                          <button
+                            key={expiry}
+                            type="button"
+                            onClick={() => setSortMode("rescueCoExpiry")}
+                            className="block w-full rounded px-2 py-1 text-left text-sm hover:bg-accent"
+                          >
+                            {formatMonthYear(expiry)}
+                          </button>
+                        ))}
+                      </div>
+                    </ColumnFilterIcon>
+                  ) : (
+                    columnKey !== "name" && (
+                      <ColumnFilterIcon active={Boolean(columnFilters[columnKey]?.trim())}>
+                        <Input
+                          value={columnFilters[columnKey] ?? ""}
+                          onChange={(e) =>
+                            setColumnFilters((prev) => ({ ...prev, [columnKey]: e.target.value }))
+                          }
+                          placeholder="Filter..."
+                          className="h-8 text-xs"
+                          autoFocus
+                        />
+                      </ColumnFilterIcon>
+                    )
+                  )}
                 </span>
               </SortableColumnHead>
             ))}
@@ -453,7 +649,10 @@ export function TeamTable({ members }: { members: TeamMember[] }) {
               </TableCell>
             </TableRow>
           ) : (
-            withDividers(visibleMembers).map((item, index) =>
+            (sortMode === "department"
+              ? withDividers(visibleMembers)
+              : visibleMembers.map((member): RenderRow => ({ type: "row", member }))
+            ).map((item, index) =>
               item.type === "divider" ? (
                 <TableRow key={`divider-${item.label}-${index}`} className="group hover:bg-transparent">
                   <TableCell colSpan={order.length + 1} className="p-0">
@@ -471,7 +670,7 @@ export function TeamTable({ members }: { members: TeamMember[] }) {
                 </TableRow>
               ) : (
                 <TableRow key={item.member.id}>
-                  <TableCell>
+                  <TableCell className="sticky left-0 z-20 bg-background">
                     <input
                       type="checkbox"
                       className="size-4"
@@ -483,7 +682,10 @@ export function TeamTable({ members }: { members: TeamMember[] }) {
                   {order.map((columnKey) => (
                     <TableCell
                       key={columnKey}
-                      className={cn(columnKey === "name" && "font-medium")}
+                      className={cn(
+                        columnKey === "name" &&
+                          "sticky left-8 z-20 border-r bg-background font-medium"
+                      )}
                     >
                       {renderCell(columnKey, item.member)}
                     </TableCell>
@@ -494,6 +696,8 @@ export function TeamTable({ members }: { members: TeamMember[] }) {
           )}
         </TableBody>
       </Table>
+      </div>
+      <StickyHorizontalScrollbar wrapperRef={tableWrapperRef} />
     </div>
   );
 }

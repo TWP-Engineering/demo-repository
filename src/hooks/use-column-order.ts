@@ -13,7 +13,7 @@ function notifyListeners() {
   for (const listener of listeners) listener();
 }
 
-const snapshotCache = new Map<string, { raw: string | null; order: string[] }>();
+const snapshotCache = new Map<string, { raw: string | null; defaultOrderKey: string; order: string[] }>();
 
 // Inserts columns from defaultOrder that are missing from `known` back in
 // at their original relative position, rather than always at the end -
@@ -42,8 +42,14 @@ function mergeWithDefaultOrder<T extends string>(known: T[], defaultOrder: T[]):
 
 function getSnapshot<T extends string>(storageKey: string, defaultOrder: T[]): T[] {
   const raw = window.localStorage.getItem(storageKey);
+  // Included in the cache key so a code change to defaultOrder (columns
+  // added/renamed/removed) invalidates any snapshot computed under the old
+  // shape, even though the underlying localStorage string hasn't changed.
+  const defaultOrderKey = defaultOrder.join(",");
   const cached = snapshotCache.get(storageKey);
-  if (cached && cached.raw === raw) return cached.order as T[];
+  if (cached && cached.raw === raw && cached.defaultOrderKey === defaultOrderKey) {
+    return cached.order as T[];
+  }
 
   let order = defaultOrder;
   if (raw) {
@@ -56,7 +62,7 @@ function getSnapshot<T extends string>(storageKey: string, defaultOrder: T[]): T
     }
   }
 
-  snapshotCache.set(storageKey, { raw, order });
+  snapshotCache.set(storageKey, { raw, defaultOrderKey, order });
   return order;
 }
 
