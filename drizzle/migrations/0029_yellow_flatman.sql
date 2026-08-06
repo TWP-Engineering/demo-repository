@@ -1,0 +1,1 @@
+ALTER TABLE "team_members" ADD COLUMN "divvy_card_expiry_date" date;

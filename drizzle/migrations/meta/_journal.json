@@ -190,6 +190,41 @@
       "when": 1785930113072,
       "tag": "0026_add_team_medical_bank_fields",
       "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1785997285791,
+      "tag": "0027_burly_white_tiger",
+      "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1785998465160,
+      "tag": "0028_early_forgotten_one",
+      "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1786001154405,
+      "tag": "0029_yellow_flatman",
+      "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1786006054683,
+      "tag": "0030_youthful_starhawk",
+      "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1786011964170,
+      "tag": "0031_dry_scarlet_witch",
+      "breakpoints": true
     }
   ]
 }

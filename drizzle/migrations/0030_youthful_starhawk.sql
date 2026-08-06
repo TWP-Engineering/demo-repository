@@ -1,0 +1,1 @@
+ALTER TABLE "team_members" ADD COLUMN "wildmedix_refresher_due_date" date;

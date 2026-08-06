@@ -14,6 +14,8 @@ export const documentTypeEnum = pgEnum('document_type', [
 ]);
 export const checklistTypeEnum = pgEnum('checklist_type', ['Pre-Expedition', 'Post-Expedition']);
 export const serviceInvoiceTypeEnum = pgEnum('service_invoice_type', ['Service', 'Repair']);
+export const rescueCoPlanEnum = pgEnum('rescue_co_plan', ['All Africa', 'Southern Africa', 'East Africa', 'Kenya']);
+export const rescueCoDurationEnum = pgEnum('rescue_co_duration', ['Annual', 'Short Term']);
 
 // 1. Vehicles Table
 export const vehicles = pgTable('vehicles', {
@@ -205,6 +207,9 @@ export const teamMembers = pgTable('team_members', {
   id: serial('id').primaryKey(),
   name: varchar('name', { length: 100 }).notNull(),
   surname: varchar('surname', { length: 100 }).notNull(),
+  // Shown instead of the first name in the compact table view (e.g. "Albert"
+  // for someone whose given names are "Jacobus Albertus").
+  nickname: text('nickname'),
 
   team: text('team'),
   role: text('role'),
@@ -225,6 +230,25 @@ export const teamMembers = pgTable('team_members', {
   contactKin: text('contact_kin'),
   medicalAid: text('medical_aid'),
   bankDetails: text('bank_details'),
+
+  // Work Contract tracking - renewal date shown in the Team Overview table is
+  // derived as signedDate + 12 months, not stored directly, so re-signing
+  // (which updates signedDate) always recomputes it correctly.
+  workContractSignedDate: date('work_contract_signed_date'),
+  workContractFileKey: text('work_contract_file_key'),
+  workContractFileName: text('work_contract_file_name'),
+
+  // Rescue.co personal medical evacuation/rescue insurance.
+  rescueCoExpiryDate: date('rescue_co_expiry_date'),
+  rescueCoPlan: rescueCoPlanEnum('rescue_co_plan'),
+  rescueCoDuration: rescueCoDurationEnum('rescue_co_duration'),
+
+  divvyCardExpiryDate: date('divvy_card_expiry_date'),
+
+  // Wildmedix First Aid refresher course - imported from the spreadsheet's
+  // "Wildmedix First Aid" tab, month/year precision only (stored as the
+  // last day of the due month).
+  wildmedixRefresherDueDate: date('wildmedix_refresher_due_date'),
 
   createdAt: timestamp('created_at').defaultNow().notNull(),
   updatedAt: timestamp('updated_at').defaultNow().notNull(),
