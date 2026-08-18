@@ -20,3 +20,8 @@ description = "Refresh the worktree symlink config comment without changing conf
 id = "0004_remove_retired_default_docs"
 applied_at = "2026-07-22T08:37:05Z"
 description = "Remove retired default coding docs from installed project docs"
+
+[[applied]]
+id = "0005_daily_update_interval"
+applied_at = "2026-08-18T09:22:07Z"
+description = "Set harness auto-update interval to 1 day"
