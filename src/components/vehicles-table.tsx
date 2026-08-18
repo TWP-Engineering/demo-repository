@@ -3,11 +3,12 @@
 import { useState } from "react";
 import { GripVertical, Wrench, ClipboardList, Folder, Gauge } from "lucide-react";
 import type { InferSelectModel } from "drizzle-orm";
-import type { vehicles, vehicleDocuments, serviceLogs } from "@/db/schema";
+import type { vehicles, vehicleDocuments, serviceLogs, vehiclePhotos } from "@/db/schema";
 import { cn } from "@/lib/utils";
 import { useColumnOrder } from "@/hooks/use-column-order";
 import { SortableColumnHead } from "@/components/sortable-column-head";
 import { VehicleDocumentsDialog } from "@/components/vehicle-documents-dialog";
+import { VehiclePhotosDialog } from "@/components/vehicle-photos-dialog";
 import { ServiceHistoryDialog } from "@/components/service-history-dialog";
 import { TyresDialog } from "@/components/tyres-dialog";
 import { TyreLogSummaryDialog, type TyreLogEntry } from "@/components/tyre-log-summary-dialog";
@@ -30,6 +31,7 @@ import { ServiceStatusBadge, DateExpiryBadge } from "@/components/fleet-badges";
 type Vehicle = InferSelectModel<typeof vehicles>;
 type VehicleDocument = InferSelectModel<typeof vehicleDocuments>;
 type ServiceLog = InferSelectModel<typeof serviceLogs>;
+type VehiclePhoto = InferSelectModel<typeof vehiclePhotos>;
 
 type ColumnKey =
   | "callsign"
@@ -79,13 +81,19 @@ function renderCell(
   checklistsByVehicle: Map<number, ChecklistWithItems[]>,
   toolkitChecklistsByVehicle: Map<number, ToolkitChecklistWithItems[]>,
   vehicleRegById: Map<number, string>,
-  tyreLogsByVehicle: Map<number, TyreLogEntry[]>
+  tyreLogsByVehicle: Map<number, TyreLogEntry[]>,
+  photosByVehicle: Map<number, VehiclePhoto[]>
 ) {
   switch (key) {
     case "callsign":
       return vehicle.callsign ?? "—";
     case "registration":
-      return <VehicleDetailsDialog vehicle={vehicle} />;
+      return (
+        <VehicleDetailsDialog
+          vehicle={vehicle}
+          photos={photosByVehicle.get(vehicle.id) ?? []}
+        />
+      );
     case "documents":
       return (
         <VehicleDocumentsDialog
@@ -156,7 +164,13 @@ function renderCell(
   }
 }
 
-function VehicleDetailsDialog({ vehicle }: { vehicle: Vehicle }) {
+function VehicleDetailsDialog({
+  vehicle,
+  photos,
+}: {
+  vehicle: Vehicle;
+  photos: VehiclePhoto[];
+}) {
   const tooltip = [
     `Engine: ${vehicle.engine ?? "—"}`,
     `Color: ${vehicle.color ?? "—"}`,
@@ -166,7 +180,20 @@ function VehicleDetailsDialog({ vehicle }: { vehicle: Vehicle }) {
   ].join("\n");
 
   return (
-    <span title={tooltip}>{vehicle.registrationNumber}</span>
+    <VehiclePhotosDialog
+      vehicleId={vehicle.id}
+      registrationNumber={vehicle.registrationNumber}
+      photos={photos}
+      trigger={
+        <button
+          type="button"
+          title={tooltip}
+          className="cursor-pointer text-left underline-offset-4 hover:underline"
+        >
+          {vehicle.registrationNumber}
+        </button>
+      }
+    />
   );
 }
 
@@ -179,6 +206,7 @@ export function VehiclesTable({
   toolkitChecklistsByVehicle,
   vehicleRegById,
   tyreLogsByVehicle,
+  photosByVehicle,
 }: {
   vehicles: Vehicle[];
   trailers: Vehicle[];
@@ -188,6 +216,7 @@ export function VehiclesTable({
   toolkitChecklistsByVehicle: Map<number, ToolkitChecklistWithItems[]>;
   vehicleRegById: Map<number, string>;
   tyreLogsByVehicle: Map<number, TyreLogEntry[]>;
+  photosByVehicle: Map<number, VehiclePhoto[]>;
 }) {
   const { order: fullOrder, moveColumn } = useColumnOrder(
     COLUMN_ORDER_STORAGE_KEY,
@@ -289,7 +318,8 @@ export function VehiclesTable({
                     checklistsByVehicle,
                     toolkitChecklistsByVehicle,
                     vehicleRegById,
-                    tyreLogsByVehicle
+                    tyreLogsByVehicle,
+                    photosByVehicle
                   )}
                 </TableCell>
               ))}

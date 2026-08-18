@@ -225,6 +225,13 @@
       "when": 1786011964170,
       "tag": "0031_dry_scarlet_witch",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1787047530421,
+      "tag": "0032_tough_lizard",
+      "breakpoints": true
     }
   ]
 }

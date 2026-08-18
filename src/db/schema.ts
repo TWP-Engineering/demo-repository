@@ -198,6 +198,15 @@ export const vehicleDocuments = pgTable('vehicle_documents', {
   uniqueIndex('vehicle_documents_vehicle_id_document_type_idx').on(table.vehicleId, table.documentType),
 ]);
 
+// 5b. Vehicle Photos Table (Multiple photos per vehicle, driver/staff-uploaded)
+export const vehiclePhotos = pgTable('vehicle_photos', {
+  id: serial('id').primaryKey(),
+  vehicleId: integer('vehicle_id').references(() => vehicles.id, { onDelete: 'cascade' }).notNull(),
+  fileKey: text('file_key').notNull(),
+  fileName: text('file_name').notNull(),
+  uploadedAt: timestamp('uploaded_at').defaultNow().notNull(),
+});
+
 // 6. Team Members Table (Team Overview - imported from the "TWP Team List"
 // spreadsheet's "Team database 2026" tab, columns D-T). All fields besides
 // name/surname are free text and nullable - the source spreadsheet itself is
@@ -296,6 +305,13 @@ export const toolkitChecklistItemsRelations = relations(toolkitChecklistItems, (
 export const vehicleDocumentsRelations = relations(vehicleDocuments, ({ one }) => ({
   vehicle: one(vehicles, {
     fields: [vehicleDocuments.vehicleId],
+    references: [vehicles.id],
+  }),
+}));
+
+export const vehiclePhotosRelations = relations(vehiclePhotos, ({ one }) => ({
+  vehicle: one(vehicles, {
+    fields: [vehiclePhotos.vehicleId],
     references: [vehicles.id],
   }),
 }));

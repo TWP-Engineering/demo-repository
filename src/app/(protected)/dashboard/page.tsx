@@ -9,6 +9,7 @@ import {
   toolkitChecklists,
   toolkitChecklistItems,
   tyreLogs,
+  vehiclePhotos,
 } from "@/db/schema";
 import { asc, desc } from "drizzle-orm";
 import type {
@@ -42,6 +43,7 @@ export default async function DashboardPage() {
     toolkitChecklistRows,
     toolkitItemRows,
     tyreLogRows,
+    photoRows,
   ] = await Promise.all([
     db.select().from(vehicles).orderBy(asc(vehicles.id)),
     db.select().from(vehicleDocuments),
@@ -60,6 +62,10 @@ export default async function DashboardPage() {
       .orderBy(desc(toolkitChecklists.checklistDate), desc(toolkitChecklists.id)),
     db.select().from(toolkitChecklistItems),
     db.select().from(tyreLogs),
+    db
+      .select()
+      .from(vehiclePhotos)
+      .orderBy(desc(vehiclePhotos.uploadedAt), desc(vehiclePhotos.id)),
   ]);
 
   const documentsByVehicle = new Map<number, (typeof documents)[number][]>();
@@ -127,6 +133,13 @@ export default async function DashboardPage() {
       mileage: log.mileage,
     });
     tyreLogsByVehicle.set(log.vehicleId, list);
+  }
+
+  const photosByVehicle = new Map<number, (typeof photoRows)[number][]>();
+  for (const photo of photoRows) {
+    const list = photosByVehicle.get(photo.vehicleId) ?? [];
+    list.push(photo);
+    photosByVehicle.set(photo.vehicleId, list);
   }
 
   const vehicleRegById = new Map(fleet.map((v) => [v.id, v.registrationNumber]));
@@ -237,6 +250,7 @@ export default async function DashboardPage() {
               toolkitChecklistsByVehicle={toolkitChecklistsByVehicle}
               vehicleRegById={vehicleRegById}
               tyreLogsByVehicle={tyreLogsByVehicle}
+              photosByVehicle={photosByVehicle}
             />
           </CardContent>
         </Card>
@@ -253,6 +267,7 @@ export default async function DashboardPage() {
               trailers={trailers}
               documentsByVehicle={documentsByVehicle}
               tyreLogsByVehicle={tyreLogsByVehicle}
+              photosByVehicle={photosByVehicle}
             />
           </CardContent>
         </Card>
