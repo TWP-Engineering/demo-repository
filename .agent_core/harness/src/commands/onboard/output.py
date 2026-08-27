@@ -17,5 +17,5 @@ def write_output(content: str) -> Path:
             pass
 
     output_path = temp_dir / f"onboard_{datetime.now().strftime('%Y%m%d_%H%M%S')}.md"
-    output_path.write_text(content)
+    output_path.write_text(content, encoding="utf-8")
     return output_path
