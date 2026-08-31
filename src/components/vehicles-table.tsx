@@ -18,6 +18,8 @@ import {
   type ChecklistWithItems,
   type ToolkitChecklistWithItems,
 } from "@/components/checklist-history-dialog";
+import { IssueHistoryDialog, type VehicleIssueEntry } from "@/components/issue-history-dialog";
+import { CrossBorderDocumentsDialog } from "@/components/cross-border-documents-dialog";
 import {
   Table,
   TableBody,
@@ -45,7 +47,9 @@ type ColumnKey =
   | "tyreLog"
   | "driver"
   | "licenseDisc"
-  | "location";
+  | "ibdfTip"
+  | "location"
+  | "issues";
 
 const COLUMN_LABELS: Record<ColumnKey, string> = {
   callsign: "Callsign",
@@ -59,7 +63,9 @@ const COLUMN_LABELS: Record<ColumnKey, string> = {
   tyreLog: "Tyres",
   driver: "Latest Driver",
   licenseDisc: "License Disc",
+  ibdfTip: "IBDF/TIP",
   location: "Location",
+  issues: "Issues",
 };
 
 const RIGHT_ALIGNED_COLUMNS = new Set<ColumnKey>(["mileage"]);
@@ -82,7 +88,8 @@ function renderCell(
   toolkitChecklistsByVehicle: Map<number, ToolkitChecklistWithItems[]>,
   vehicleRegById: Map<number, string>,
   tyreLogsByVehicle: Map<number, TyreLogEntry[]>,
-  photosByVehicle: Map<number, VehiclePhoto[]>
+  photosByVehicle: Map<number, VehiclePhoto[]>,
+  issuesByVehicle: Map<number, VehicleIssueEntry[]>
 ) {
   switch (key) {
     case "callsign":
@@ -141,15 +148,29 @@ function renderCell(
         <TyreLogSummaryDialog
           registrationNumber={vehicle.registrationNumber}
           latestLog={tyreLogsByVehicle.get(vehicle.id) ?? []}
-          currentMileage={vehicle.currentMileage}
         />
       );
     case "driver":
       return vehicle.landSupportName ?? "—";
     case "licenseDisc":
       return <DateExpiryBadge expiry={vehicle.licenseDiscExpiry} />;
+    case "ibdfTip":
+      return (
+        <CrossBorderDocumentsDialog
+          registrationNumber={vehicle.registrationNumber}
+          documents={documentsByVehicle.get(vehicle.id) ?? []}
+        />
+      );
     case "location":
       return vehicle.currentLocation ?? "—";
+    case "issues":
+      return (
+        <IssueHistoryDialog
+          vehicleId={vehicle.id}
+          registrationNumber={vehicle.registrationNumber}
+          issues={issuesByVehicle.get(vehicle.id) ?? []}
+        />
+      );
     case "checklistHistory":
       return (
         <ChecklistHistoryDialog
@@ -207,6 +228,7 @@ export function VehiclesTable({
   vehicleRegById,
   tyreLogsByVehicle,
   photosByVehicle,
+  issuesByVehicle,
 }: {
   vehicles: Vehicle[];
   trailers: Vehicle[];
@@ -217,6 +239,7 @@ export function VehiclesTable({
   vehicleRegById: Map<number, string>;
   tyreLogsByVehicle: Map<number, TyreLogEntry[]>;
   photosByVehicle: Map<number, VehiclePhoto[]>;
+  issuesByVehicle: Map<number, VehicleIssueEntry[]>;
 }) {
   const { order: fullOrder, moveColumn } = useColumnOrder(
     COLUMN_ORDER_STORAGE_KEY,
@@ -319,7 +342,8 @@ export function VehiclesTable({
                     toolkitChecklistsByVehicle,
                     vehicleRegById,
                     tyreLogsByVehicle,
-                    photosByVehicle
+                    photosByVehicle,
+                    issuesByVehicle
                   )}
                 </TableCell>
               ))}

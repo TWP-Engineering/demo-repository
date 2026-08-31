@@ -7,8 +7,10 @@ import { db } from "@/db";
 import {
   vehicleChecklists,
   vehicleChecklistItems,
+  vehicleChecklistPhotos,
   toolkitChecklists,
   toolkitChecklistItems,
+  toolkitChecklistPhotos,
   vehicles,
   checklistTypeEnum,
 } from "@/db/schema";
@@ -36,6 +38,32 @@ function requiredString(value: FormDataEntryValue | null): string {
   const s = optionalString(value);
   if (!s) throw new Error("Missing required field.");
   return s;
+}
+
+async function uploadChecklistPhotos(
+  formData: FormData,
+  keyPrefix: string
+): Promise<{ fileKey: string; fileName: string }[]> {
+  const files = formData
+    .getAll("photos")
+    .filter((f): f is File => f instanceof File && f.size > 0);
+
+  return Promise.all(
+    files.map(async (file, index) => {
+      const ext = file.name.includes(".") ? file.name.split(".").pop() : null;
+      const fileKey = `${keyPrefix}/photo-${Date.now()}-${index}${ext ? `.${ext}` : ""}`;
+      const buffer = Buffer.from(await file.arrayBuffer());
+      await s3.send(
+        new PutObjectCommand({
+          Bucket: S3_BUCKET,
+          Key: fileKey,
+          Body: buffer,
+          ContentType: file.type || "application/octet-stream",
+        })
+      );
+      return { fileKey, fileName: file.name };
+    })
+  );
 }
 
 export async function submitVehicleChecklist(formData: FormData) {
@@ -123,6 +151,8 @@ export async function submitVehicleChecklist(formData: FormData) {
     })
   );
 
+  const generalPhotoRows = await uploadChecklistPhotos(formData, `vehicle-checklists/${vehicleId}`);
+
   await db.transaction(async (tx) => {
     const [checklist] = await tx
       .insert(vehicleChecklists)
@@ -147,6 +177,15 @@ export async function submitVehicleChecklist(formData: FormData) {
         ...row,
       }))
     );
+
+    if (generalPhotoRows.length > 0) {
+      await tx.insert(vehicleChecklistPhotos).values(
+        generalPhotoRows.map((row) => ({
+          checklistId: checklist.id,
+          ...row,
+        }))
+      );
+    }
 
     await recordMileageAndRefreshVehicle(tx, {
       vehicleId,
@@ -216,6 +255,8 @@ export async function submitToolkitChecklist(formData: FormData) {
     comment: optionalString(formData.get(checklistItemFieldName(item.key, "comment"))),
   }));
 
+  const generalPhotoRows = await uploadChecklistPhotos(formData, `toolkit-checklists/${vehicleId}`);
+
   await db.transaction(async (tx) => {
     const [checklist] = await tx
       .insert(toolkitChecklists)
@@ -228,6 +269,15 @@ export async function submitToolkitChecklist(formData: FormData) {
         ...row,
       }))
     );
+
+    if (generalPhotoRows.length > 0) {
+      await tx.insert(toolkitChecklistPhotos).values(
+        generalPhotoRows.map((row) => ({
+          checklistId: checklist.id,
+          ...row,
+        }))
+      );
+    }
   });
 
   await sendChecklistAlertEmail({

@@ -39,9 +39,10 @@ const serverEnvSchema = z
     EMAIL_FROM: z.string().min(1),
     EMAIL_REPLY_TO: z.email(),
 
-    // Comma-separated list of addresses that receive fleet alert emails
-    // (checklist flags, service-due, license disc expiring). Optional so a
-    // missing value only disables alerts rather than crashing the whole app.
+    // Only required to run `npm run db:seed:alert-recipients` (a one-time
+    // migration into the DB-backed mailing list managed from the dashboard),
+    // not the app itself - alert emails now read recipients from the
+    // alert_recipients table via getAlertRecipients().
     FLEET_ALERT_EMAILS: z.string().optional(),
 
     // Shared secret required to call /api/cron/fleet-alerts. Optional, but

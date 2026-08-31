@@ -1,8 +1,9 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import type { ReactNode } from "react";
 import { useRouter } from "next/navigation";
+import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -61,6 +62,87 @@ export function SectionHeader({ children }: { children: ReactNode }) {
   return (
     <div className="bg-muted rounded-md px-3 py-1.5 text-sm font-medium">
       {children}
+    </div>
+  );
+}
+
+export function PhotoAttachments({
+  photos,
+  onAdd,
+  onRemove,
+}: {
+  photos: File[];
+  onAdd: (files: File[]) => void;
+  onRemove: (index: number) => void;
+}) {
+  const cameraInputRef = useRef<HTMLInputElement>(null);
+  const galleryInputRef = useRef<HTMLInputElement>(null);
+
+  function handleFiles(fileList: FileList | null) {
+    if (!fileList || fileList.length === 0) return;
+    onAdd(Array.from(fileList));
+  }
+
+  return (
+    <div className="space-y-2">
+      <SectionHeader>Photos</SectionHeader>
+      <input
+        ref={cameraInputRef}
+        type="file"
+        accept="image/*"
+        capture="environment"
+        multiple
+        className="hidden"
+        onChange={(e) => {
+          handleFiles(e.target.files);
+          e.target.value = "";
+        }}
+      />
+      <input
+        ref={galleryInputRef}
+        type="file"
+        accept="image/*"
+        multiple
+        className="hidden"
+        onChange={(e) => {
+          handleFiles(e.target.files);
+          e.target.value = "";
+        }}
+      />
+      <Button
+        type="button"
+        variant="outline"
+        className="w-full"
+        onClick={() => cameraInputRef.current?.click()}
+      >
+        Add Photos
+      </Button>
+      <button
+        type="button"
+        onClick={() => galleryInputRef.current?.click()}
+        className="text-muted-foreground block w-full text-center text-xs underline-offset-4 hover:underline"
+      >
+        Or choose from gallery
+      </button>
+      {photos.length > 0 && (
+        <ul className="space-y-1">
+          {photos.map((file, index) => (
+            <li
+              key={`${file.name}-${index}`}
+              className="flex items-center justify-between gap-2 rounded-md border px-2 py-1 text-xs"
+            >
+              <span className="truncate">{file.name}</span>
+              <button
+                type="button"
+                onClick={() => onRemove(index)}
+                className="text-muted-foreground hover:text-destructive shrink-0"
+              >
+                <X className="size-3.5" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }
@@ -126,6 +208,7 @@ export function ChecklistSection({
                   <input
                     type="file"
                     accept="image/*"
+                    capture="environment"
                     className="block w-full text-xs"
                     onChange={(e) =>
                       onWindshieldPhotoChange(e.target.files?.[0] ?? null)
@@ -239,6 +322,7 @@ export function VehicleChecklistForm({
   );
   const [windshieldPhoto, setWindshieldPhoto] = useState<File | null>(null);
   const [damagesNotes, setDamagesNotes] = useState("");
+  const [vehiclePhotos, setVehiclePhotos] = useState<File[]>([]);
 
   const [toolkitDriverName, setToolkitDriverName] = useState("");
   const [toolkitDate, setToolkitDate] = useState("");
@@ -246,6 +330,7 @@ export function VehicleChecklistForm({
     emptyItemStates(TOOLKIT_CHECKLIST_SECTIONS)
   );
   const [toolkitNotes, setToolkitNotes] = useState("");
+  const [toolkitPhotos, setToolkitPhotos] = useState<File[]>([]);
 
   function resetAll() {
     setStep(1);
@@ -263,10 +348,12 @@ export function VehicleChecklistForm({
     setTrailerItemStates(emptyItemStates(TRAILER_SECTIONS));
     setWindshieldPhoto(null);
     setDamagesNotes("");
+    setVehiclePhotos([]);
     setToolkitDriverName("");
     setToolkitDate("");
     setToolkitItemStates(emptyItemStates(TOOLKIT_CHECKLIST_SECTIONS));
     setToolkitNotes("");
+    setToolkitPhotos([]);
   }
 
   function handleContinueFromInfo() {
@@ -344,6 +431,9 @@ export function VehicleChecklistForm({
     if (windshieldPhoto) {
       formData.set(checklistItemFieldName("windshield_cracks", "photo"), windshieldPhoto);
     }
+    for (const photo of vehiclePhotos) {
+      formData.append("photos", photo);
+    }
     if (towingTrailer) {
       if (trailerId) formData.set("trailerId", trailerId);
       for (const [key, state] of Object.entries(trailerItemStates)) {
@@ -363,6 +453,9 @@ export function VehicleChecklistForm({
     for (const [key, state] of Object.entries(toolkitItemStates)) {
       if (state.checked) formData.set(checklistItemFieldName(key, "checked"), "on");
       formData.set(checklistItemFieldName(key, "comment"), state.comment);
+    }
+    for (const photo of toolkitPhotos) {
+      formData.append("photos", photo);
     }
     return formData;
   }
@@ -604,6 +697,12 @@ export function VehicleChecklistForm({
           />
         </div>
 
+        <PhotoAttachments
+          photos={vehiclePhotos}
+          onAdd={(files) => setVehiclePhotos((prev) => [...prev, ...files])}
+          onRemove={(index) => setVehiclePhotos((prev) => prev.filter((_, i) => i !== index))}
+        />
+
         {error && <p className="text-destructive text-sm">{error}</p>}
 
         <div className="flex gap-2">
@@ -667,6 +766,12 @@ export function VehicleChecklistForm({
           />
         </div>
 
+        <PhotoAttachments
+          photos={toolkitPhotos}
+          onAdd={(files) => setToolkitPhotos((prev) => [...prev, ...files])}
+          onRemove={(index) => setToolkitPhotos((prev) => prev.filter((_, i) => i !== index))}
+        />
+
         {error && <p className="text-destructive text-sm">{error}</p>}
 
         <div className="flex gap-2">
@@ -723,6 +828,11 @@ export function VehicleChecklistForm({
           Windshield photo attached: {windshieldPhoto.name}
         </p>
       )}
+      {vehiclePhotos.length > 0 && (
+        <p className="text-muted-foreground text-xs">
+          {vehiclePhotos.length} photo{vehiclePhotos.length === 1 ? "" : "s"} attached.
+        </p>
+      )}
 
       {towingTrailer && (
         <>
@@ -770,6 +880,11 @@ export function VehicleChecklistForm({
           <SectionHeader>Toolkit notes</SectionHeader>
           <p className="text-sm">{toolkitNotes}</p>
         </div>
+      )}
+      {toolkitPhotos.length > 0 && (
+        <p className="text-muted-foreground text-xs">
+          {toolkitPhotos.length} photo{toolkitPhotos.length === 1 ? "" : "s"} attached.
+        </p>
       )}
 
       {error && <p className="text-destructive text-sm">{error}</p>}

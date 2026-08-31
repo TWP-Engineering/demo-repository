@@ -17,6 +17,7 @@ import {
   vehicleChecklistItems,
   toolkitChecklists,
   vehiclePhotos,
+  vehicleIssues,
 } from "@/db/schema";
 import { s3, S3_BUCKET } from "@/lib/s3";
 import { recordMileageAndRefreshVehicle } from "@/lib/mileage";
@@ -448,6 +449,23 @@ export async function deleteChecklists(
         )
       );
   }
+
+  revalidatePath("/dashboard");
+}
+
+export async function resolveVehicleIssues(vehicleId: number, ids: number[]) {
+  const session = await auth.api.getSession({ headers: await headers() });
+  if (!session) {
+    throw new Error("Not authenticated.");
+  }
+  if (!Number.isInteger(vehicleId) || ids.length === 0) {
+    throw new Error("No issues selected.");
+  }
+
+  await db
+    .update(vehicleIssues)
+    .set({ resolvedAt: new Date() })
+    .where(and(inArray(vehicleIssues.id, ids), eq(vehicleIssues.vehicleId, vehicleId)));
 
   revalidatePath("/dashboard");
 }

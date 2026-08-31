@@ -3,10 +3,12 @@
 import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { Folder, ClipboardList } from "lucide-react";
+import { Folder, ClipboardList, AlertTriangle, Stamp } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { selectClassName } from "@/components/vehicle-checklist-form";
 import { TyreLogDialog } from "@/components/tyre-log-dialog";
+import { ReportIssueDialog } from "@/components/report-issue-dialog";
+import { AddCrossBorderDocumentDialog } from "@/components/add-cross-border-document-dialog";
 
 export type DriverFleetOption = {
   id: number;
@@ -31,10 +33,10 @@ export type DriverDocumentEntry = {
 // overrides the button variants' `dark:` classes) since this page
 // intentionally ignores the app's theme.
 const baseTileClassName =
-  "h-auto flex-row justify-center gap-3 rounded-full py-6 text-xl font-bold";
-const outlineGoldClassName = `${baseTileClassName} !border-2 !border-[#fcc00c] !bg-white !text-[#00271f] hover:!bg-neutral-50`;
-const solidGoldClassName = `${baseTileClassName} !border-none !bg-[#fcc00c] !text-[#00271f] hover:!bg-[#e6b30b]`;
+  "h-auto flex-row items-center justify-center gap-3 rounded-full py-6 text-xl font-bold";
+const tileIconSlotClassName = "flex w-7 shrink-0 items-center justify-center";
 const solidForestClassName = `${baseTileClassName} !border-none !bg-[#536551] !text-white hover:!bg-[#465547]`;
+const solidPastelRedClassName = `${baseTileClassName} !border-none !bg-[#f2a2a0] !text-[#00271f] hover:!bg-[#eb8f8c]`;
 
 export function DriverInterfaceMenu({
   fleet,
@@ -51,24 +53,52 @@ export function DriverInterfaceMenu({
       <div className="flex flex-col items-center gap-4">
         <Button
           variant="outline"
-          className={`${outlineGoldClassName} w-[80%]`}
+          className={`${solidForestClassName} w-[80%]`}
           onClick={() => setView("documents")}
         >
-          <Folder className="size-7" />
+          <span className={tileIconSlotClassName}>
+            <Folder className="size-7" />
+          </span>
           Documents
         </Button>
         <Link href="/checklist" className="block w-[80%]">
-          <Button variant="outline" className={`${solidGoldClassName} w-full`}>
-            <ClipboardList className="size-7" />
+          <Button variant="outline" className={`${solidForestClassName} w-full`}>
+            <span className={tileIconSlotClassName}>
+              <ClipboardList className="size-7" />
+            </span>
             Checklists
           </Button>
         </Link>
+        <AddCrossBorderDocumentDialog
+          fleet={fleet}
+          trigger={
+            <Button variant="outline" className={`${solidForestClassName} w-[80%]`}>
+              <span className={tileIconSlotClassName}>
+                <Stamp className="size-7" />
+              </span>
+              Add IBDF/TIP
+            </Button>
+          }
+        />
         <TyreLogDialog
           fleet={fleet}
           trigger={
             <Button variant="outline" className={`${solidForestClassName} w-[80%]`}>
-              <Image src="/log-tyres-icon.png" alt="" width={36} height={36} className="size-9" />
+              <span className={tileIconSlotClassName}>
+                <Image src="/log-tyres-icon.png" alt="" width={28} height={28} className="size-7" />
+              </span>
               Log Tyres
+            </Button>
+          }
+        />
+        <ReportIssueDialog
+          fleet={fleet}
+          trigger={
+            <Button variant="outline" className={`${solidPastelRedClassName} w-[80%]`}>
+              <span className={tileIconSlotClassName}>
+                <AlertTriangle className="size-7" />
+              </span>
+              Report Issue
             </Button>
           }
         />

@@ -54,6 +54,7 @@ function AddPhotosForm({ vehicleId }: { vehicleId: number }) {
         ref={inputRef}
         type="file"
         accept="image/*"
+        capture="environment"
         multiple
         className="hidden"
         onChange={handleFileChange}

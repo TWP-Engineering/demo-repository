@@ -11,6 +11,7 @@
     "db:seed:admin": "tsx src/db/seed-admin.ts",
     "db:seed:team": "tsx src/db/seed-team.ts",
     "db:seed:wildmedix": "tsx src/db/seed-wildmedix.ts",
+    "db:seed:alert-recipients": "tsx src/db/seed-alert-recipients.ts",
     "email:dev": "email dev --dir src/emails/templates --port 3001"
   },
   "dependencies": {

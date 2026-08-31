@@ -6,17 +6,22 @@ import {
   serviceLogs,
   vehicleChecklists,
   vehicleChecklistItems,
+  vehicleChecklistPhotos,
   toolkitChecklists,
   toolkitChecklistItems,
+  toolkitChecklistPhotos,
   tyreLogs,
   vehiclePhotos,
+  vehicleIssues,
+  alertRecipients,
 } from "@/db/schema";
-import { asc, desc } from "drizzle-orm";
+import { asc, desc, isNull } from "drizzle-orm";
 import type {
   ChecklistWithItems,
   ToolkitChecklistWithItems,
 } from "@/components/checklist-history-dialog";
 import type { TyreLogEntry } from "@/components/tyre-log-summary-dialog";
+import type { VehicleIssueEntry } from "@/components/issue-history-dialog";
 import {
   Card,
   CardAction,
@@ -29,6 +34,7 @@ import { VehiclesTable } from "@/components/vehicles-table";
 import { TrailersTable } from "@/components/trailers-table";
 import { AddFleetAssetDialog } from "@/components/add-fleet-asset-dialog";
 import { ArchivedFleetDialog } from "@/components/archived-fleet-dialog";
+import { MailingListDialog } from "@/components/mailing-list-dialog";
 
 export default async function DashboardPage() {
   // All seven queries are independent of one another (no query depends on
@@ -40,10 +46,14 @@ export default async function DashboardPage() {
     invoiceLogs,
     checklists,
     checklistItemRows,
+    checklistPhotoRows,
     toolkitChecklistRows,
     toolkitItemRows,
+    toolkitPhotoRows,
     tyreLogRows,
     photoRows,
+    issueRows,
+    alertRecipientRows,
   ] = await Promise.all([
     db.select().from(vehicles).orderBy(asc(vehicles.id)),
     db.select().from(vehicleDocuments),
@@ -56,16 +66,24 @@ export default async function DashboardPage() {
       .from(vehicleChecklists)
       .orderBy(desc(vehicleChecklists.checklistDate), desc(vehicleChecklists.id)),
     db.select().from(vehicleChecklistItems),
+    db.select().from(vehicleChecklistPhotos),
     db
       .select()
       .from(toolkitChecklists)
       .orderBy(desc(toolkitChecklists.checklistDate), desc(toolkitChecklists.id)),
     db.select().from(toolkitChecklistItems),
+    db.select().from(toolkitChecklistPhotos),
     db.select().from(tyreLogs),
     db
       .select()
       .from(vehiclePhotos)
       .orderBy(desc(vehiclePhotos.uploadedAt), desc(vehiclePhotos.id)),
+    db
+      .select()
+      .from(vehicleIssues)
+      .where(isNull(vehicleIssues.resolvedAt))
+      .orderBy(desc(vehicleIssues.reportedAt), desc(vehicleIssues.id)),
+    db.select().from(alertRecipients),
   ]);
 
   const documentsByVehicle = new Map<number, (typeof documents)[number][]>();
@@ -88,10 +106,20 @@ export default async function DashboardPage() {
     list.push(item);
     itemsByChecklistId.set(item.checklistId, list);
   }
+  const checklistPhotosByChecklistId = new Map<number, (typeof checklistPhotoRows)[number][]>();
+  for (const photo of checklistPhotoRows) {
+    const list = checklistPhotosByChecklistId.get(photo.checklistId) ?? [];
+    list.push(photo);
+    checklistPhotosByChecklistId.set(photo.checklistId, list);
+  }
   const checklistsByVehicle = new Map<number, ChecklistWithItems[]>();
   for (const checklist of checklists) {
     const list = checklistsByVehicle.get(checklist.vehicleId) ?? [];
-    list.push({ ...checklist, items: itemsByChecklistId.get(checklist.id) ?? [] });
+    list.push({
+      ...checklist,
+      items: itemsByChecklistId.get(checklist.id) ?? [],
+      photos: checklistPhotosByChecklistId.get(checklist.id) ?? [],
+    });
     checklistsByVehicle.set(checklist.vehicleId, list);
   }
 
@@ -101,10 +129,20 @@ export default async function DashboardPage() {
     list.push(item);
     toolkitItemsByChecklistId.set(item.checklistId, list);
   }
+  const toolkitPhotosByChecklistId = new Map<number, (typeof toolkitPhotoRows)[number][]>();
+  for (const photo of toolkitPhotoRows) {
+    const list = toolkitPhotosByChecklistId.get(photo.checklistId) ?? [];
+    list.push(photo);
+    toolkitPhotosByChecklistId.set(photo.checklistId, list);
+  }
   const toolkitChecklistsByVehicle = new Map<number, ToolkitChecklistWithItems[]>();
   for (const checklist of toolkitChecklistRows) {
     const list = toolkitChecklistsByVehicle.get(checklist.vehicleId) ?? [];
-    list.push({ ...checklist, items: toolkitItemsByChecklistId.get(checklist.id) ?? [] });
+    list.push({
+      ...checklist,
+      items: toolkitItemsByChecklistId.get(checklist.id) ?? [],
+      photos: toolkitPhotosByChecklistId.get(checklist.id) ?? [],
+    });
     toolkitChecklistsByVehicle.set(checklist.vehicleId, list);
   }
 
@@ -140,6 +178,15 @@ export default async function DashboardPage() {
     const list = photosByVehicle.get(photo.vehicleId) ?? [];
     list.push(photo);
     photosByVehicle.set(photo.vehicleId, list);
+  }
+
+  // issueRows is already ordered newest-first, so each list's first entry is
+  // the latest issue for that vehicle.
+  const issuesByVehicle = new Map<number, VehicleIssueEntry[]>();
+  for (const issue of issueRows) {
+    const list = issuesByVehicle.get(issue.vehicleId) ?? [];
+    list.push(issue);
+    issuesByVehicle.set(issue.vehicleId, list);
   }
 
   const vehicleRegById = new Map(fleet.map((v) => [v.id, v.registrationNumber]));
@@ -181,7 +228,10 @@ export default async function DashboardPage() {
               </p>
             </div>
           </div>
-          <ArchivedFleetDialog archived={archivedFleet} />
+          <div className="flex items-center gap-2">
+            <MailingListDialog recipients={alertRecipientRows} />
+            <ArchivedFleetDialog archived={archivedFleet} />
+          </div>
         </div>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
@@ -251,6 +301,7 @@ export default async function DashboardPage() {
               vehicleRegById={vehicleRegById}
               tyreLogsByVehicle={tyreLogsByVehicle}
               photosByVehicle={photosByVehicle}
+              issuesByVehicle={issuesByVehicle}
             />
           </CardContent>
         </Card>
@@ -268,6 +319,7 @@ export default async function DashboardPage() {
               documentsByVehicle={documentsByVehicle}
               tyreLogsByVehicle={tyreLogsByVehicle}
               photosByVehicle={photosByVehicle}
+              issuesByVehicle={issuesByVehicle}
             />
           </CardContent>
         </Card>

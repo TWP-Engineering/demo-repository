@@ -7,8 +7,10 @@ import type { InferSelectModel } from "drizzle-orm";
 import type {
   vehicleChecklists,
   vehicleChecklistItems,
+  vehicleChecklistPhotos,
   toolkitChecklists,
   toolkitChecklistItems,
+  toolkitChecklistPhotos,
 } from "@/db/schema";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -29,12 +31,18 @@ import { deleteChecklists } from "@/app/(protected)/dashboard/actions";
 
 type ChecklistRow = InferSelectModel<typeof vehicleChecklists>;
 type ChecklistItemRow = InferSelectModel<typeof vehicleChecklistItems>;
-export type ChecklistWithItems = ChecklistRow & { items: ChecklistItemRow[] };
+type ChecklistPhotoRow = InferSelectModel<typeof vehicleChecklistPhotos>;
+export type ChecklistWithItems = ChecklistRow & {
+  items: ChecklistItemRow[];
+  photos: ChecklistPhotoRow[];
+};
 
 type ToolkitChecklistRow = InferSelectModel<typeof toolkitChecklists>;
 type ToolkitChecklistItemRow = InferSelectModel<typeof toolkitChecklistItems>;
+type ToolkitChecklistPhotoRow = InferSelectModel<typeof toolkitChecklistPhotos>;
 export type ToolkitChecklistWithItems = ToolkitChecklistRow & {
   items: ToolkitChecklistItemRow[];
+  photos: ToolkitChecklistPhotoRow[];
 };
 
 type HistoryEntry =
@@ -79,6 +87,36 @@ function AnswerGroups({
         </div>
       ))}
     </>
+  );
+}
+
+function PhotoLinks({
+  photos,
+  hrefPrefix,
+}: {
+  photos: { id: number; fileName: string }[];
+  hrefPrefix: string;
+}) {
+  if (photos.length === 0) return null;
+  return (
+    <div>
+      <div className="text-muted-foreground text-xs font-semibold tracking-wide uppercase">
+        Photos
+      </div>
+      <div className="flex flex-wrap gap-3">
+        {photos.map((photo) => (
+          <a
+            key={photo.id}
+            href={`${hrefPrefix}/${photo.id}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-primary text-xs underline-offset-4 hover:underline"
+          >
+            {photo.fileName}
+          </a>
+        ))}
+      </div>
+    </div>
   );
 }
 
@@ -153,6 +191,7 @@ function VehicleChecklistEntry({
               <p>{checklist.damagesNotes}</p>
             </div>
           )}
+          <PhotoLinks photos={checklist.photos} hrefPrefix="/api/vehicle-checklist-photos" />
         </div>
       )}
     </div>
@@ -211,6 +250,7 @@ function ToolkitChecklistEntry({
               <p>{checklist.notes}</p>
             </div>
           )}
+          <PhotoLinks photos={checklist.photos} hrefPrefix="/api/toolkit-checklist-photos" />
         </div>
       )}
     </div>

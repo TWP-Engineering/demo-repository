@@ -2,7 +2,7 @@ import { pgTable, serial, varchar, integer, timestamp, date, text, boolean, pgEn
 import { relations } from "drizzle-orm";
 
 // Enums for standardized fields
-export const mileageSourceEnum = pgEnum('mileage_source', ['App Checklist', 'Manual Override', 'Service Invoice', 'Tyre Log']);
+export const mileageSourceEnum = pgEnum('mileage_source', ['App Checklist', 'Manual Override', 'Service Invoice', 'Tyre Log', 'Issue Report']);
 export const assetTypeEnum = pgEnum('asset_type', ['Vehicle', 'Trailer']);
 export const documentTypeEnum = pgEnum('document_type', [
   'Registration Book',
@@ -16,6 +16,8 @@ export const checklistTypeEnum = pgEnum('checklist_type', ['Pre-Expedition', 'Po
 export const serviceInvoiceTypeEnum = pgEnum('service_invoice_type', ['Service', 'Repair']);
 export const rescueCoPlanEnum = pgEnum('rescue_co_plan', ['All Africa', 'Southern Africa', 'East Africa', 'Kenya']);
 export const rescueCoDurationEnum = pgEnum('rescue_co_duration', ['Annual', 'Short Term']);
+export const alertTriggerEnum = pgEnum('alert_trigger', ['Checklists', 'Issues', 'License Discs', 'Service Due']);
+export type AlertTrigger = (typeof alertTriggerEnum.enumValues)[number];
 
 // 1. Vehicles Table
 export const vehicles = pgTable('vehicles', {
@@ -148,6 +150,16 @@ export const vehicleChecklistItems = pgTable('vehicle_checklist_items', {
   photoName: text('photo_name'),
 });
 
+// 4b2. Vehicle Checklist Photos Table (general photos attached to a submission,
+// separate from the windshield-cracks item-specific photo)
+export const vehicleChecklistPhotos = pgTable('vehicle_checklist_photos', {
+  id: serial('id').primaryKey(),
+  checklistId: integer('checklist_id').references(() => vehicleChecklists.id, { onDelete: 'cascade' }).notNull(),
+  fileKey: text('file_key').notNull(),
+  fileName: text('file_name').notNull(),
+  uploadedAt: timestamp('uploaded_at').defaultNow().notNull(),
+});
+
 // 4c. Toolkit Checklists Table (Driver-submitted onboard tools/spares inventory check)
 export const toolkitChecklists = pgTable('toolkit_checklists', {
   id: serial('id').primaryKey(),
@@ -168,6 +180,15 @@ export const toolkitChecklistItems = pgTable('toolkit_checklist_items', {
   comment: text('comment'),
 });
 
+// 4d2. Toolkit Checklist Photos Table (general photos attached to a submission)
+export const toolkitChecklistPhotos = pgTable('toolkit_checklist_photos', {
+  id: serial('id').primaryKey(),
+  checklistId: integer('checklist_id').references(() => toolkitChecklists.id, { onDelete: 'cascade' }).notNull(),
+  fileKey: text('file_key').notNull(),
+  fileName: text('file_name').notNull(),
+  uploadedAt: timestamp('uploaded_at').defaultNow().notNull(),
+});
+
 // 4e. Tyre Logs Table (one row per physical tyre logged when fitted - driver-submitted from the Driver Interface)
 export const tyreLogs = pgTable('tyre_logs', {
   id: serial('id').primaryKey(),
@@ -186,6 +207,31 @@ export const tyreLogs = pgTable('tyre_logs', {
   submittedAt: timestamp('submitted_at').defaultNow().notNull(),
 });
 
+// 4f. Vehicle Issues Table (Driver-reported vehicle/trailer issues from the Driver Interface)
+export const vehicleIssues = pgTable('vehicle_issues', {
+  id: serial('id').primaryKey(),
+  vehicleId: integer('vehicle_id').references(() => vehicles.id, { onDelete: 'cascade' }).notNull(),
+  driverName: varchar('driver_name', { length: 100 }).notNull(),
+  // Nullable - trailers have no mileage reading to record, matching tyreLogs.mileage.
+  mileage: integer('mileage'),
+  description: text('description').notNull(),
+  // Soft-resolve, not deleted - resolved issues are filtered out of the
+  // Fleet Overview but the record is kept.
+  resolvedAt: timestamp('resolved_at'),
+
+  reportedAt: timestamp('reported_at').defaultNow().notNull(),
+});
+
+// 4g. Alert Recipients Table (per-trigger-type mailing list, managed from the dashboard)
+export const alertRecipients = pgTable('alert_recipients', {
+  id: serial('id').primaryKey(),
+  triggerType: alertTriggerEnum('trigger_type').notNull(),
+  email: varchar('email', { length: 255 }).notNull(),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+}, (table) => [
+  uniqueIndex('alert_recipients_trigger_type_email_idx').on(table.triggerType, table.email),
+]);
+
 // 5. Vehicle Documents Table (One current file per document type per vehicle)
 export const vehicleDocuments = pgTable('vehicle_documents', {
   id: serial('id').primaryKey(),
@@ -193,6 +239,9 @@ export const vehicleDocuments = pgTable('vehicle_documents', {
   documentType: documentTypeEnum('document_type').notNull(),
   fileKey: text('file_key').notNull(),
   fileName: text('file_name').notNull(),
+  // Only set for TIP/IBDF uploads submitted from the Driver Interface.
+  expiryDate: date('expiry_date'),
+  driverName: varchar('driver_name', { length: 100 }),
   uploadedAt: timestamp('uploaded_at').defaultNow().notNull(),
 }, (table) => [
   uniqueIndex('vehicle_documents_vehicle_id_document_type_idx').on(table.vehicleId, table.documentType),

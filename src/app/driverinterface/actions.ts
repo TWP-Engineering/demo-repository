@@ -1,9 +1,13 @@
 "use server";
 
 import { eq } from "drizzle-orm";
+import { revalidatePath } from "next/cache";
+import { PutObjectCommand } from "@aws-sdk/client-s3";
 import { db } from "@/db";
-import { vehicles, tyreLogs } from "@/db/schema";
+import { vehicles, tyreLogs, vehicleIssues, vehicleDocuments } from "@/db/schema";
 import { recordMileageAndRefreshVehicle } from "@/lib/mileage";
+import { sendIssueReportEmail } from "@/lib/issue-alerts";
+import { s3, S3_BUCKET } from "@/lib/s3";
 import {
   TYRE_POSITION_LABELS,
   TRAILER_TYRE_POSITION_LABELS,
@@ -11,6 +15,10 @@ import {
   TYRE_TYPE_OPTIONS,
   TYRE_BRAND_OPTIONS,
 } from "@/lib/tyres";
+
+function slugify(value: string): string {
+  return value.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
+}
 
 function requiredString(value: FormDataEntryValue | null): string {
   const s = typeof value === "string" ? value.trim() : "";
@@ -117,4 +125,132 @@ export async function submitTyreLog(formData: FormData) {
       });
     }
   });
+}
+
+function isValidMileageInput(value: string): boolean {
+  const trimmed = value.trim();
+  if (!trimmed) return false;
+  const n = Number(trimmed);
+  return Number.isInteger(n) && n >= 0;
+}
+
+export async function submitVehicleIssue(formData: FormData) {
+  const vehicleId = Number(formData.get("vehicleId"));
+  const driverName = requiredString(formData.get("driverName"));
+  const description = requiredString(formData.get("description"));
+  const mileageRaw = formData.get("mileage");
+  const mileageInput = typeof mileageRaw === "string" ? mileageRaw : "";
+
+  if (!Number.isInteger(vehicleId)) {
+    throw new Error("Choose a vehicle.");
+  }
+
+  const [vehicle] = await db
+    .select({
+      id: vehicles.id,
+      assetType: vehicles.assetType,
+      registrationNumber: vehicles.registrationNumber,
+    })
+    .from(vehicles)
+    .where(eq(vehicles.id, vehicleId));
+  if (!vehicle) {
+    throw new Error("Vehicle not found.");
+  }
+
+  const isTrailer = vehicle.assetType === "Trailer";
+
+  let mileage: number | null = null;
+  if (!isTrailer) {
+    if (!isValidMileageInput(mileageInput)) {
+      throw new Error("Enter a valid mileage.");
+    }
+    mileage = Number(mileageInput.trim());
+  }
+
+  const reportedAt = new Date();
+
+  await db.transaction(async (tx) => {
+    await tx.insert(vehicleIssues).values({
+      vehicleId,
+      driverName,
+      mileage,
+      description,
+      reportedAt,
+    });
+
+    if (mileage !== null) {
+      await recordMileageAndRefreshVehicle(tx, {
+        vehicleId,
+        mileage,
+        source: "Issue Report",
+        dateRecorded: reportedAt,
+      });
+    }
+
+    await tx
+      .update(vehicles)
+      .set({ landSupportName: driverName, updatedAt: reportedAt })
+      .where(eq(vehicles.id, vehicleId));
+  });
+
+  await sendIssueReportEmail({
+    registrationNumber: vehicle.registrationNumber,
+    driverName,
+    mileage,
+    description,
+    reportedAt,
+  });
+}
+
+export async function submitCrossBorderDocument(formData: FormData) {
+  const vehicleId = Number(formData.get("vehicleId"));
+  const documentTypeRaw = formData.get("documentType");
+  const expiryDate = formData.get("expiryDate");
+  const driverName = requiredString(formData.get("driverName"));
+  const file = formData.get("file");
+
+  if (!Number.isInteger(vehicleId)) {
+    throw new Error("Choose a vehicle.");
+  }
+  if (documentTypeRaw !== "TIP" && documentTypeRaw !== "IBDF") {
+    throw new Error("Choose IBDF or TIP.");
+  }
+  if (typeof expiryDate !== "string" || !expiryDate) {
+    throw new Error("Enter the valid until date.");
+  }
+  if (!(file instanceof File) || file.size === 0) {
+    throw new Error("Upload a photo of the document.");
+  }
+
+  const [vehicle] = await db
+    .select({ id: vehicles.id })
+    .from(vehicles)
+    .where(eq(vehicles.id, vehicleId));
+  if (!vehicle) {
+    throw new Error("Vehicle not found.");
+  }
+
+  const documentType = documentTypeRaw;
+  const ext = file.name.includes(".") ? file.name.split(".").pop() : null;
+  const fileKey = `vehicles/${vehicleId}/${slugify(documentType)}${ext ? `.${ext}` : ""}`;
+
+  const buffer = Buffer.from(await file.arrayBuffer());
+  await s3.send(
+    new PutObjectCommand({
+      Bucket: S3_BUCKET,
+      Key: fileKey,
+      Body: buffer,
+      ContentType: file.type || "application/octet-stream",
+    })
+  );
+
+  await db
+    .insert(vehicleDocuments)
+    .values({ vehicleId, documentType, fileKey, fileName: file.name, expiryDate, driverName })
+    .onConflictDoUpdate({
+      target: [vehicleDocuments.vehicleId, vehicleDocuments.documentType],
+      set: { fileKey, fileName: file.name, expiryDate, driverName, uploadedAt: new Date() },
+    });
+
+  revalidatePath("/dashboard");
 }

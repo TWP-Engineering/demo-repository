@@ -10,6 +10,8 @@ import { SortableColumnHead } from "@/components/sortable-column-head";
 import { VehicleDocumentsDialog } from "@/components/vehicle-documents-dialog";
 import { VehiclePhotosDialog } from "@/components/vehicle-photos-dialog";
 import { TyreLogSummaryDialog, type TyreLogEntry } from "@/components/tyre-log-summary-dialog";
+import { IssueHistoryDialog, type VehicleIssueEntry } from "@/components/issue-history-dialog";
+import { CrossBorderDocumentsDialog } from "@/components/cross-border-documents-dialog";
 import { ExpiryBadge, BoolBadge, DateExpiryBadge } from "@/components/fleet-badges";
 import { ArchiveAssetButton } from "@/components/archive-asset-button";
 import { TRAILER_TYRE_POSITION_LABELS } from "@/lib/tyres";
@@ -32,7 +34,9 @@ type ColumnKey =
   | "documents"
   | "tyreLog"
   | "location"
+  | "issues"
   | "licenseDisc"
+  | "ibdfTip"
   | "aaCarnet"
   | "insurance"
   | "policeClearance";
@@ -43,7 +47,9 @@ const COLUMN_LABELS: Record<ColumnKey, string> = {
   documents: "Documents",
   tyreLog: "Tyres",
   location: "Location",
+  issues: "Issues",
   licenseDisc: "License Disc",
+  ibdfTip: "IBDF/TIP",
   aaCarnet: "AA Carnet",
   insurance: "Insurance",
   policeClearance: "Police Clearance",
@@ -58,7 +64,8 @@ function renderCell(
   trailer: Vehicle,
   documentsByVehicle: Map<number, VehicleDocument[]>,
   tyreLogsByVehicle: Map<number, TyreLogEntry[]>,
-  photosByVehicle: Map<number, VehiclePhoto[]>
+  photosByVehicle: Map<number, VehiclePhoto[]>,
+  issuesByVehicle: Map<number, VehicleIssueEntry[]>
 ) {
   switch (key) {
     case "registration":
@@ -94,13 +101,27 @@ function renderCell(
           registrationNumber={trailer.registrationNumber}
           latestLog={tyreLogsByVehicle.get(trailer.id) ?? []}
           positions={TRAILER_TYRE_POSITION_LABELS}
-          showMileage={false}
         />
       );
     case "location":
       return trailer.currentLocation ?? "—";
+    case "issues":
+      return (
+        <IssueHistoryDialog
+          vehicleId={trailer.id}
+          registrationNumber={trailer.registrationNumber}
+          issues={issuesByVehicle.get(trailer.id) ?? []}
+        />
+      );
     case "licenseDisc":
       return <DateExpiryBadge expiry={trailer.licenseDiscExpiry} />;
+    case "ibdfTip":
+      return (
+        <CrossBorderDocumentsDialog
+          registrationNumber={trailer.registrationNumber}
+          documents={documentsByVehicle.get(trailer.id) ?? []}
+        />
+      );
     case "aaCarnet":
       return <ExpiryBadge expiry={trailer.aaCarnetExpiry} />;
     case "insurance":
@@ -115,11 +136,13 @@ export function TrailersTable({
   documentsByVehicle,
   tyreLogsByVehicle,
   photosByVehicle,
+  issuesByVehicle,
 }: {
   trailers: Vehicle[];
   documentsByVehicle: Map<number, VehicleDocument[]>;
   tyreLogsByVehicle: Map<number, TyreLogEntry[]>;
   photosByVehicle: Map<number, VehiclePhoto[]>;
+  issuesByVehicle: Map<number, VehicleIssueEntry[]>;
 }) {
   const { order, moveColumn } = useColumnOrder(
     COLUMN_ORDER_STORAGE_KEY,
@@ -164,7 +187,14 @@ export function TrailersTable({
                 key={columnKey}
                 className={cn(columnKey === "registration" && "font-medium")}
               >
-                {renderCell(columnKey, t, documentsByVehicle, tyreLogsByVehicle, photosByVehicle)}
+                {renderCell(
+                columnKey,
+                t,
+                documentsByVehicle,
+                tyreLogsByVehicle,
+                photosByVehicle,
+                issuesByVehicle
+              )}
               </TableCell>
             ))}
             <TableCell>

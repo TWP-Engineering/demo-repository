@@ -1,11 +1,13 @@
 import "server-only";
 
-import { serverEnv } from "@/env/server";
+import { eq } from "drizzle-orm";
+import { db } from "@/db";
+import { alertRecipients, type AlertTrigger } from "@/db/schema";
 
-export function getFleetAlertRecipients(): string[] {
-  return (
-    serverEnv.FLEET_ALERT_EMAILS?.split(",")
-      .map((email) => email.trim())
-      .filter(Boolean) ?? []
-  );
+export async function getAlertRecipients(trigger: AlertTrigger): Promise<string[]> {
+  const rows = await db
+    .select({ email: alertRecipients.email })
+    .from(alertRecipients)
+    .where(eq(alertRecipients.triggerType, trigger));
+  return rows.map((row) => row.email);
 }

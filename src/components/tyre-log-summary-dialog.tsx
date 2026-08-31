@@ -57,15 +57,11 @@ function colorByPosition(entries: TyreLogEntry[]): Map<string, string> {
 export function TyreLogSummaryDialog({
   registrationNumber,
   latestLog,
-  currentMileage,
   positions = TYRE_POSITION_LABELS,
-  showMileage = true,
 }: {
   registrationNumber: string;
   latestLog: TyreLogEntry[];
-  currentMileage?: number;
   positions?: readonly string[];
-  showMileage?: boolean;
 }) {
   const [open, setOpen] = useState(false);
 
@@ -91,21 +87,12 @@ export function TyreLogSummaryDialog({
         <DialogHeader>
           <DialogTitle>{registrationNumber} - Latest Tyre Log</DialogTitle>
         </DialogHeader>
-        <div
-          className={`grid gap-x-4 gap-y-2 text-sm ${
-            showMileage ? "grid-cols-[auto_1fr_1fr_1fr_1fr_1fr]" : "grid-cols-[auto_1fr_1fr_1fr_1fr]"
-          }`}
-        >
+        <div className="grid grid-cols-[auto_1fr_1fr_1fr_1fr] gap-x-4 gap-y-2 text-sm">
           <span></span>
           <span className="text-muted-foreground text-xs font-medium whitespace-nowrap">Size</span>
           <span className="text-muted-foreground text-xs font-medium whitespace-nowrap">Type</span>
           <span className="text-muted-foreground text-xs font-medium whitespace-nowrap">Brand</span>
           <span className="text-muted-foreground text-xs font-medium whitespace-nowrap">Condition</span>
-          {showMileage && (
-            <span className="text-muted-foreground text-xs font-medium whitespace-nowrap">
-              Mileage Covered
-            </span>
-          )}
           {positions.map((position) => {
             const entry = entryByPosition.get(position);
             const color = rowColorByPosition.get(position);
@@ -118,20 +105,9 @@ export function TyreLogSummaryDialog({
                     <span className={`whitespace-nowrap ${color ?? ""}`}>{entry.tyreType}</span>
                     <span className={`whitespace-nowrap ${color ?? ""}`}>{entry.brand}</span>
                     <span className={`whitespace-nowrap ${color ?? ""}`}>{entry.condition}</span>
-                    {showMileage && (
-                      <span className={`whitespace-nowrap ${color ?? ""}`}>
-                        {entry.mileage != null && currentMileage != null
-                          ? `${(currentMileage - entry.mileage).toLocaleString()} km`
-                          : "—"}
-                      </span>
-                    )}
                   </>
                 ) : (
-                  <span
-                    className={`text-muted-foreground ${showMileage ? "col-span-5" : "col-span-4"}`}
-                  >
-                    Not logged
-                  </span>
+                  <span className="text-muted-foreground col-span-4">Not logged</span>
                 )}
               </Fragment>
             );

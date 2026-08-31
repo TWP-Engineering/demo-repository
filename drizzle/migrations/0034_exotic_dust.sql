@@ -1,0 +1,1 @@
+ALTER TABLE "vehicle_issues" ADD COLUMN "resolved_at" timestamp;

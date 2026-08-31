@@ -5,7 +5,7 @@ import { db } from "@/db";
 import { vehicles } from "@/db/schema";
 import { sendEmail } from "@/emails/server";
 import { serverEnv } from "@/env/server";
-import { getFleetAlertRecipients } from "@/lib/alert-recipients";
+import { getAlertRecipients } from "@/lib/alert-recipients";
 import { formatDisplayDate } from "@/lib/utils";
 import { ServiceDueAlertEmail } from "@/emails/templates/service-due-alert-email";
 import { LicenseDiscAlertEmail } from "@/emails/templates/license-disc-alert-email";
@@ -26,7 +26,7 @@ export async function checkAndSendServiceDueAlert(vehicleId: number) {
   if (remainingKm >= SERVICE_DUE_THRESHOLD_KM) return;
   if (vehicle.serviceAlertSentForMileage === vehicle.nextServiceDueMileage) return;
 
-  const recipients = getFleetAlertRecipients();
+  const recipients = await getAlertRecipients("Service Due");
   if (recipients.length === 0) return;
 
   try {
@@ -52,7 +52,7 @@ export async function checkAndSendServiceDueAlert(vehicleId: number) {
 }
 
 export async function checkAndSendLicenseDiscAlerts() {
-  const recipients = getFleetAlertRecipients();
+  const recipients = await getAlertRecipients("License Discs");
   if (recipients.length === 0) return { checked: 0, sent: 0 };
 
   const candidates = await db

@@ -1,0 +1,90 @@
+"use client";
+
+import { useState } from "react";
+import type { InferSelectModel } from "drizzle-orm";
+import type { vehicleDocuments } from "@/db/schema";
+import { Badge } from "@/components/ui/badge";
+import {
+  Dialog,
+  DialogTrigger,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { formatDisplayDate, formatMonthYear } from "@/lib/utils";
+import { expiryStatusClassName } from "@/components/fleet-badges";
+
+type VehicleDocument = InferSelectModel<typeof vehicleDocuments>;
+
+function DocumentDetail({ label, document }: { label: string; document: VehicleDocument | undefined }) {
+  return (
+    <div className="space-y-1 rounded-md border p-3 text-sm">
+      <div className="font-medium">{label}</div>
+      {document ? (
+        <>
+          <p>
+            <span className="text-muted-foreground">Valid Until:</span>{" "}
+            {formatDisplayDate(document.expiryDate)}
+          </p>
+          <p>
+            <span className="text-muted-foreground">Driver:</span> {document.driverName ?? "—"}
+          </p>
+          <a
+            href={`/api/documents/${document.id}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-primary text-xs underline-offset-4 hover:underline"
+          >
+            View Photo
+          </a>
+        </>
+      ) : (
+        <p className="text-muted-foreground text-xs">Not added yet.</p>
+      )}
+    </div>
+  );
+}
+
+export function CrossBorderDocumentsDialog({
+  registrationNumber,
+  documents,
+}: {
+  registrationNumber: string;
+  documents: VehicleDocument[];
+}) {
+  const [open, setOpen] = useState(false);
+  const tip = documents.find((d) => d.documentType === "TIP");
+  const ibdf = documents.find((d) => d.documentType === "IBDF");
+
+  if (!tip && !ibdf) {
+    return <span className="text-muted-foreground">—</span>;
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <button type="button" className="flex flex-wrap gap-1">
+          {tip && (
+            <Badge className={expiryStatusClassName(tip.expiryDate)}>
+              TIP {formatMonthYear(tip.expiryDate)}
+            </Badge>
+          )}
+          {ibdf && (
+            <Badge className={expiryStatusClassName(ibdf.expiryDate)}>
+              IBDF {formatMonthYear(ibdf.expiryDate)}
+            </Badge>
+          )}
+        </button>
+      </DialogTrigger>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>{registrationNumber} - IBDF/TIP</DialogTitle>
+        </DialogHeader>
+        <div className="space-y-3">
+          <DocumentDetail label="TIP" document={tip} />
+          <DocumentDetail label="IBDF" document={ibdf} />
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}

@@ -8,6 +8,7 @@ import { checklistItemFieldName } from "@/lib/vehicle-checklist-items";
 import {
   ChecklistSection,
   Field,
+  PhotoAttachments,
   SectionHeader,
   emptyItemStates,
   todayIsoDate,
@@ -34,6 +35,7 @@ export function ToolkitChecklistForm({
     emptyItemStates(TOOLKIT_CHECKLIST_SECTIONS)
   );
   const [notes, setNotes] = useState("");
+  const [photos, setPhotos] = useState<File[]>([]);
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState(false);
@@ -55,6 +57,9 @@ export function ToolkitChecklistForm({
     for (const [key, state] of Object.entries(itemStates)) {
       if (state.checked) formData.set(checklistItemFieldName(key, "checked"), "on");
       formData.set(checklistItemFieldName(key, "comment"), state.comment);
+    }
+    for (const photo of photos) {
+      formData.append("photos", photo);
     }
 
     startTransition(async () => {
@@ -118,6 +123,12 @@ export function ToolkitChecklistForm({
           className="border-input min-h-20 w-full rounded-md border bg-transparent px-3 py-2 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
         />
       </div>
+
+      <PhotoAttachments
+        photos={photos}
+        onAdd={(files) => setPhotos((prev) => [...prev, ...files])}
+        onRemove={(index) => setPhotos((prev) => prev.filter((_, i) => i !== index))}
+      />
 
       {error && <p className="text-destructive text-sm">{error}</p>}
 
