@@ -267,6 +267,20 @@
       "when": 1788172951827,
       "tag": "0037_sweet_goblin_queen",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1788178634773,
+      "tag": "0038_windy_korvac",
+      "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1788181613529,
+      "tag": "0039_wonderful_beyonder",
+      "breakpoints": true
     }
   ]
 }

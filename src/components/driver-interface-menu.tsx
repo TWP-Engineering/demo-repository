@@ -1,14 +1,15 @@
 "use client";
 
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { Folder, ClipboardList, AlertTriangle, Stamp } from "lucide-react";
+import { Folder, ClipboardList, AlertTriangle, Stamp, Wrench } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { selectClassName } from "@/components/vehicle-checklist-form";
 import { TyreLogDialog } from "@/components/tyre-log-dialog";
 import { ReportIssueDialog } from "@/components/report-issue-dialog";
 import { AddCrossBorderDocumentDialog } from "@/components/add-cross-border-document-dialog";
+import { LogServiceDialog } from "@/components/log-service-dialog";
 
 export type DriverFleetOption = {
   id: number;
@@ -34,9 +35,43 @@ export type DriverDocumentEntry = {
 // intentionally ignores the app's theme.
 const baseTileClassName =
   "h-auto flex-row items-center justify-center gap-3 rounded-full py-6 text-xl font-bold";
+const outlineTileClassName = `${baseTileClassName} !border-2 !bg-white !text-[#00271f] hover:!bg-neutral-50`;
 const tileIconSlotClassName = "flex w-7 shrink-0 items-center justify-center";
-const solidForestClassName = `${baseTileClassName} !border-none !bg-[#536551] !text-white hover:!bg-[#465547]`;
-const solidPastelRedClassName = `${baseTileClassName} !border-none !bg-[#f2a2a0] !text-[#00271f] hover:!bg-[#eb8f8c]`;
+const outlineSunriseClassName = `${outlineTileClassName} !border-[#fcc00c]`;
+const outlineForestClassName = `${outlineTileClassName} !border-[#536551]`;
+const outlineLeavesClassName = `${outlineTileClassName} !border-[#bdcc9f]`;
+const outlineRiverClassName = `${outlineTileClassName} !border-[#4c7d7c]`;
+const outlineSkyClassName = `${outlineTileClassName} !border-[#bcdee4]`;
+const outlineRedClassName = `${outlineTileClassName} !border-red-500`;
+
+// Every button centers its icon+label as one group, so each icon's x
+// position depends on that button's own label width - they don't line up
+// with each other. Rather than reflow the text (which must stay exactly
+// where it renders today), each follower icon is nudged with a transform
+// to match the reference icon's (Documents) left edge. transform doesn't
+// affect layout, so the label position is untouched.
+function useAlignIconsToReference(
+  referenceRef: React.RefObject<HTMLSpanElement | null>,
+  followerRefs: React.RefObject<HTMLSpanElement | null>[]
+) {
+  useLayoutEffect(() => {
+    function align() {
+      const referenceEl = referenceRef.current;
+      if (!referenceEl) return;
+      const referenceLeft = referenceEl.getBoundingClientRect().left;
+      for (const ref of followerRefs) {
+        const el = ref.current;
+        if (!el) continue;
+        el.style.transform = "";
+        const currentLeft = el.getBoundingClientRect().left;
+        el.style.transform = `translateX(${referenceLeft - currentLeft}px)`;
+      }
+    }
+    align();
+    window.addEventListener("resize", align);
+    return () => window.removeEventListener("resize", align);
+  }, [referenceRef, followerRefs]);
+}
 
 export function DriverInterfaceMenu({
   fleet,
@@ -48,22 +83,37 @@ export function DriverInterfaceMenu({
   const [view, setView] = useState<"menu" | "documents">("menu");
   const [selectedId, setSelectedId] = useState("");
 
+  const documentsIconRef = useRef<HTMLSpanElement>(null);
+  const checklistsIconRef = useRef<HTMLSpanElement>(null);
+  const ibdfIconRef = useRef<HTMLSpanElement>(null);
+  const serviceIconRef = useRef<HTMLSpanElement>(null);
+  const tyresIconRef = useRef<HTMLSpanElement>(null);
+  const issueIconRef = useRef<HTMLSpanElement>(null);
+
+  useAlignIconsToReference(documentsIconRef, [
+    checklistsIconRef,
+    ibdfIconRef,
+    serviceIconRef,
+    tyresIconRef,
+    issueIconRef,
+  ]);
+
   if (view === "menu") {
     return (
       <div className="flex flex-col items-center gap-4">
         <Button
           variant="outline"
-          className={`${solidForestClassName} w-[80%]`}
+          className={`${outlineSunriseClassName} w-[80%]`}
           onClick={() => setView("documents")}
         >
-          <span className={tileIconSlotClassName}>
+          <span ref={documentsIconRef} className={tileIconSlotClassName}>
             <Folder className="size-7" />
           </span>
           Documents
         </Button>
         <Link href="/checklist" className="block w-[80%]">
-          <Button variant="outline" className={`${solidForestClassName} w-full`}>
-            <span className={tileIconSlotClassName}>
+          <Button variant="outline" className={`${outlineForestClassName} w-full`}>
+            <span ref={checklistsIconRef} className={tileIconSlotClassName}>
               <ClipboardList className="size-7" />
             </span>
             Checklists
@@ -72,20 +122,37 @@ export function DriverInterfaceMenu({
         <AddCrossBorderDocumentDialog
           fleet={fleet}
           trigger={
-            <Button variant="outline" className={`${solidForestClassName} w-[80%]`}>
-              <span className={tileIconSlotClassName}>
+            <Button variant="outline" className={`${outlineLeavesClassName} w-[80%]`}>
+              <span ref={ibdfIconRef} className={tileIconSlotClassName}>
                 <Stamp className="size-7" />
               </span>
               Add IBDF/TIP
             </Button>
           }
         />
+        <LogServiceDialog
+          fleet={fleet}
+          trigger={
+            <Button variant="outline" className={`${outlineSkyClassName} w-[80%]`}>
+              <span ref={serviceIconRef} className={tileIconSlotClassName}>
+                <Wrench className="size-7" />
+              </span>
+              Log Service
+            </Button>
+          }
+        />
         <TyreLogDialog
           fleet={fleet}
           trigger={
-            <Button variant="outline" className={`${solidForestClassName} w-[80%]`}>
-              <span className={tileIconSlotClassName}>
-                <Image src="/log-tyres-icon.png" alt="" width={28} height={28} className="size-7" />
+            <Button variant="outline" className={`${outlineRiverClassName} w-[80%]`}>
+              <span ref={tyresIconRef} className={tileIconSlotClassName}>
+                <Image
+                  src="/log-tyres-icon.png"
+                  alt=""
+                  width={28}
+                  height={28}
+                  className="size-7 invert"
+                />
               </span>
               Log Tyres
             </Button>
@@ -94,8 +161,8 @@ export function DriverInterfaceMenu({
         <ReportIssueDialog
           fleet={fleet}
           trigger={
-            <Button variant="outline" className={`${solidPastelRedClassName} w-[80%]`}>
-              <span className={tileIconSlotClassName}>
+            <Button variant="outline" className={`${outlineRedClassName} w-[80%]`}>
+              <span ref={issueIconRef} className={tileIconSlotClassName}>
                 <AlertTriangle className="size-7" />
               </span>
               Report Issue

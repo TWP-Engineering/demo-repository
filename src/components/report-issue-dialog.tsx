@@ -10,7 +10,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { selectClassName } from "@/components/vehicle-checklist-form";
+import { PhotoAttachments, selectClassName } from "@/components/vehicle-checklist-form";
 import { submitVehicleIssue } from "@/app/driverinterface/actions";
 import { fleetOptionLabel, type DriverFleetOption } from "@/components/driver-interface-menu";
 
@@ -26,6 +26,7 @@ export function ReportIssueDialog({
   const [driverName, setDriverName] = useState("");
   const [mileage, setMileage] = useState("");
   const [description, setDescription] = useState("");
+  const [photos, setPhotos] = useState<File[]>([]);
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
@@ -37,6 +38,7 @@ export function ReportIssueDialog({
     setDriverName("");
     setMileage("");
     setDescription("");
+    setPhotos([]);
     setError(null);
     setSuccess(false);
   }
@@ -75,6 +77,9 @@ export function ReportIssueDialog({
     formData.set("driverName", driverName);
     formData.set("mileage", mileage);
     formData.set("description", description);
+    for (const photo of photos) {
+      formData.append("photos", photo);
+    }
 
     startTransition(async () => {
       try {
@@ -152,6 +157,12 @@ export function ReportIssueDialog({
                 className="border-input min-h-20 w-full rounded-md border bg-transparent px-3 py-2 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
               />
             </div>
+
+            <PhotoAttachments
+              photos={photos}
+              onAdd={(files) => setPhotos((prev) => [...prev, ...files])}
+              onRemove={(index) => setPhotos((prev) => prev.filter((_, i) => i !== index))}
+            />
 
             {error && <p className="text-destructive text-sm">{error}</p>}
 

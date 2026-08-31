@@ -4,9 +4,18 @@ import { eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { PutObjectCommand } from "@aws-sdk/client-s3";
 import { db } from "@/db";
-import { vehicles, tyreLogs, vehicleIssues, vehicleDocuments } from "@/db/schema";
+import {
+  vehicles,
+  tyreLogs,
+  vehicleIssues,
+  vehicleIssuePhotos,
+  vehicleDocuments,
+  serviceLogs,
+  serviceInvoiceTypeEnum,
+} from "@/db/schema";
 import { recordMileageAndRefreshVehicle } from "@/lib/mileage";
 import { sendIssueReportEmail } from "@/lib/issue-alerts";
+import { checkAndSendServiceDueAlert } from "@/lib/fleet-alerts";
 import { s3, S3_BUCKET } from "@/lib/s3";
 import {
   TYRE_POSITION_LABELS,
@@ -134,6 +143,32 @@ function isValidMileageInput(value: string): boolean {
   return Number.isInteger(n) && n >= 0;
 }
 
+async function uploadIssuePhotos(
+  formData: FormData,
+  keyPrefix: string
+): Promise<{ fileKey: string; fileName: string }[]> {
+  const files = formData
+    .getAll("photos")
+    .filter((f): f is File => f instanceof File && f.size > 0);
+
+  return Promise.all(
+    files.map(async (file, index) => {
+      const ext = file.name.includes(".") ? file.name.split(".").pop() : null;
+      const fileKey = `${keyPrefix}/photo-${Date.now()}-${index}${ext ? `.${ext}` : ""}`;
+      const buffer = Buffer.from(await file.arrayBuffer());
+      await s3.send(
+        new PutObjectCommand({
+          Bucket: S3_BUCKET,
+          Key: fileKey,
+          Body: buffer,
+          ContentType: file.type || "application/octet-stream",
+        })
+      );
+      return { fileKey, fileName: file.name };
+    })
+  );
+}
+
 export async function submitVehicleIssue(formData: FormData) {
   const vehicleId = Number(formData.get("vehicleId"));
   const driverName = requiredString(formData.get("driverName"));
@@ -168,15 +203,28 @@ export async function submitVehicleIssue(formData: FormData) {
   }
 
   const reportedAt = new Date();
+  const photoRows = await uploadIssuePhotos(formData, `vehicle-issues/${vehicleId}`);
 
   await db.transaction(async (tx) => {
-    await tx.insert(vehicleIssues).values({
-      vehicleId,
-      driverName,
-      mileage,
-      description,
-      reportedAt,
-    });
+    const [issue] = await tx
+      .insert(vehicleIssues)
+      .values({
+        vehicleId,
+        driverName,
+        mileage,
+        description,
+        reportedAt,
+      })
+      .returning({ id: vehicleIssues.id });
+
+    if (photoRows.length > 0) {
+      await tx.insert(vehicleIssuePhotos).values(
+        photoRows.map((row) => ({
+          issueId: issue.id,
+          ...row,
+        }))
+      );
+    }
 
     if (mileage !== null) {
       await recordMileageAndRefreshVehicle(tx, {
@@ -251,6 +299,102 @@ export async function submitCrossBorderDocument(formData: FormData) {
       target: [vehicleDocuments.vehicleId, vehicleDocuments.documentType],
       set: { fileKey, fileName: file.name, expiryDate, driverName, uploadedAt: new Date() },
     });
+
+  revalidatePath("/dashboard");
+}
+
+export async function submitServiceLog(formData: FormData) {
+  const vehicleId = Number(formData.get("vehicleId"));
+  const driverName = requiredString(formData.get("driverName"));
+  const mileageRaw = formData.get("mileage");
+  const mileageInput = typeof mileageRaw === "string" ? mileageRaw : "";
+  const invoiceTypeRaw = formData.get("invoiceType");
+  const invoiceFile = formData.get("invoiceFile");
+  const serviceBookFile = formData.get("serviceBookFile");
+
+  if (!Number.isInteger(vehicleId)) {
+    throw new Error("Choose a vehicle.");
+  }
+  if (!isValidMileageInput(mileageInput)) {
+    throw new Error("Enter a valid mileage.");
+  }
+  if (
+    typeof invoiceTypeRaw !== "string" ||
+    !(serviceInvoiceTypeEnum.enumValues as readonly string[]).includes(invoiceTypeRaw)
+  ) {
+    throw new Error("Select whether this is for a service or a repair.");
+  }
+  if (!(invoiceFile instanceof File) || invoiceFile.size === 0) {
+    throw new Error("Upload a photo of the invoice.");
+  }
+  const requiresServiceBook = invoiceTypeRaw === "Service";
+  if (requiresServiceBook && (!(serviceBookFile instanceof File) || serviceBookFile.size === 0)) {
+    throw new Error("Upload a photo of the stamped service book.");
+  }
+
+  const [vehicle] = await db
+    .select({ id: vehicles.id, registrationNumber: vehicles.registrationNumber })
+    .from(vehicles)
+    .where(eq(vehicles.id, vehicleId));
+  if (!vehicle) {
+    throw new Error("Vehicle not found.");
+  }
+
+  const mileage = Number(mileageInput.trim());
+
+  async function uploadOne(file: File, label: string) {
+    const ext = file.name.includes(".") ? file.name.split(".").pop() : null;
+    const fileKey = `vehicles/${vehicleId}/service-invoices/${label}-${Date.now()}${ext ? `.${ext}` : ""}`;
+    const buffer = Buffer.from(await file.arrayBuffer());
+    await s3.send(
+      new PutObjectCommand({
+        Bucket: S3_BUCKET,
+        Key: fileKey,
+        Body: buffer,
+        ContentType: file.type || "application/octet-stream",
+      })
+    );
+    return { fileKey, fileName: file.name };
+  }
+
+  const invoice = await uploadOne(invoiceFile, "invoice");
+  const serviceBook =
+    requiresServiceBook && serviceBookFile instanceof File
+      ? await uploadOne(serviceBookFile, "service-book")
+      : null;
+  const reportedAt = new Date();
+
+  await db.transaction(async (tx) => {
+    await tx.insert(serviceLogs).values({
+      vehicleId,
+      serviceDate: reportedAt.toISOString().slice(0, 10),
+      mileageAtService: mileage,
+      invoiceType: invoiceTypeRaw as (typeof serviceInvoiceTypeEnum.enumValues)[number],
+      driverName,
+      fileKey: invoice.fileKey,
+      fileName: invoice.fileName,
+      serviceBookFileKey: serviceBook?.fileKey,
+      serviceBookFileName: serviceBook?.fileName,
+    });
+
+    await recordMileageAndRefreshVehicle(tx, {
+      vehicleId,
+      mileage,
+      source: "Service Invoice",
+      dateRecorded: reportedAt,
+    });
+
+    await tx
+      .update(vehicles)
+      .set({
+        nextServiceDueMileage: mileage + 10000,
+        landSupportName: driverName,
+        updatedAt: reportedAt,
+      })
+      .where(eq(vehicles.id, vehicleId));
+  });
+
+  await checkAndSendServiceDueAlert(vehicleId);
 
   revalidatePath("/dashboard");
 }

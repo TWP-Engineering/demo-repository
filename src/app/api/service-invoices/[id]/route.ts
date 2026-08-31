@@ -9,7 +9,7 @@ import { serviceLogs } from "@/db/schema";
 import { s3, S3_BUCKET } from "@/lib/s3";
 
 export async function GET(
-  _request: NextRequest,
+  request: NextRequest,
   ctx: { params: Promise<{ id: string }> }
 ) {
   const session = await auth.api.getSession({ headers: await headers() });
@@ -28,13 +28,16 @@ export async function GET(
     .from(serviceLogs)
     .where(eq(serviceLogs.id, serviceLogId));
 
-  if (!log || !log.fileKey) {
+  const wantsServiceBook = request.nextUrl.searchParams.get("file") === "book";
+  const fileKey = wantsServiceBook ? log?.serviceBookFileKey : log?.fileKey;
+
+  if (!log || !fileKey) {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
 
   const url = await getSignedUrl(
     s3,
-    new GetObjectCommand({ Bucket: S3_BUCKET, Key: log.fileKey }),
+    new GetObjectCommand({ Bucket: S3_BUCKET, Key: fileKey }),
     { expiresIn: 300 }
   );
 

@@ -3,6 +3,7 @@
 import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { auth } from "@/lib/auth";
+import { serverEnv } from "@/env/server";
 
 const TEMP_PASSWORD_ALPHABET =
   "ABCDEFGHJKMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789";
@@ -78,4 +79,15 @@ export async function reactivateTeamMember(userId: string) {
   });
 
   revalidatePath("/dashboard");
+}
+
+export async function sendPasswordResetLink(email: string) {
+  await requireAdmin();
+
+  await auth.api.requestPasswordReset({
+    body: {
+      email,
+      redirectTo: `${serverEnv.NEXT_PUBLIC_APP_URL}/reset-password`,
+    },
+  });
 }

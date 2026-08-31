@@ -384,18 +384,17 @@ export async function deleteServiceLogs(vehicleId: number, ids: number[]) {
   const scope = and(inArray(serviceLogs.id, ids), eq(serviceLogs.vehicleId, vehicleId));
 
   const logs = await db
-    .select({ fileKey: serviceLogs.fileKey })
+    .select({ fileKey: serviceLogs.fileKey, serviceBookFileKey: serviceLogs.serviceBookFileKey })
     .from(serviceLogs)
     .where(scope);
 
   await db.delete(serviceLogs).where(scope);
 
+  const fileKeys = logs.flatMap((log) => [log.fileKey, log.serviceBookFileKey]).filter(Boolean);
   await Promise.all(
-    logs
-      .filter((log) => log.fileKey)
-      .map((log) =>
-        s3.send(new DeleteObjectCommand({ Bucket: S3_BUCKET, Key: log.fileKey! }))
-      )
+    fileKeys.map((key) =>
+      s3.send(new DeleteObjectCommand({ Bucket: S3_BUCKET, Key: key! }))
+    )
   );
 
   revalidatePath("/dashboard");

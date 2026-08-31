@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { GripVertical, Wrench, ClipboardList, Folder, Gauge } from "lucide-react";
 import type { InferSelectModel } from "drizzle-orm";
 import type { vehicles, vehicleDocuments, serviceLogs, vehiclePhotos } from "@/db/schema";
@@ -20,6 +20,7 @@ import {
 } from "@/components/checklist-history-dialog";
 import { IssueHistoryDialog, type VehicleIssueEntry } from "@/components/issue-history-dialog";
 import { CrossBorderDocumentsDialog } from "@/components/cross-border-documents-dialog";
+import { TableBottomScrollbar } from "@/components/table-bottom-scrollbar";
 import {
   Table,
   TableBody,
@@ -247,6 +248,7 @@ export function VehiclesTable({
   );
   const order = fullOrder.filter((columnKey) => !HIDDEN_COLUMNS.has(columnKey));
   const [draggingKey, setDraggingKey] = useState<ColumnKey | null>(null);
+  const wrapperRef = useRef<HTMLDivElement>(null);
 
   if (vehicles.length === 0) {
     return (
@@ -257,7 +259,7 @@ export function VehiclesTable({
   }
 
   return (
-    <div className="space-y-3">
+    <div ref={wrapperRef} className="fleet-vehicles-scroll-container space-y-3">
       <Table>
         <TableHeader>
           <TableRow>
@@ -357,6 +359,7 @@ export function VehiclesTable({
           ))}
         </TableBody>
       </Table>
+      <TableBottomScrollbar wrapperRef={wrapperRef} />
     </div>
   );
 }

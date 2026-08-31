@@ -13,6 +13,7 @@ import {
   tyreLogs,
   vehiclePhotos,
   vehicleIssues,
+  vehicleIssuePhotos,
   alertRecipients,
 } from "@/db/schema";
 import { asc, desc, isNull } from "drizzle-orm";
@@ -53,6 +54,7 @@ export default async function DashboardPage() {
     tyreLogRows,
     photoRows,
     issueRows,
+    issuePhotoRows,
     alertRecipientRows,
   ] = await Promise.all([
     db.select().from(vehicles).orderBy(asc(vehicles.id)),
@@ -83,6 +85,7 @@ export default async function DashboardPage() {
       .from(vehicleIssues)
       .where(isNull(vehicleIssues.resolvedAt))
       .orderBy(desc(vehicleIssues.reportedAt), desc(vehicleIssues.id)),
+    db.select().from(vehicleIssuePhotos),
     db.select().from(alertRecipients),
   ]);
 
@@ -180,12 +183,19 @@ export default async function DashboardPage() {
     photosByVehicle.set(photo.vehicleId, list);
   }
 
+  const issuePhotosByIssueId = new Map<number, (typeof issuePhotoRows)[number][]>();
+  for (const photo of issuePhotoRows) {
+    const list = issuePhotosByIssueId.get(photo.issueId) ?? [];
+    list.push(photo);
+    issuePhotosByIssueId.set(photo.issueId, list);
+  }
+
   // issueRows is already ordered newest-first, so each list's first entry is
   // the latest issue for that vehicle.
   const issuesByVehicle = new Map<number, VehicleIssueEntry[]>();
   for (const issue of issueRows) {
     const list = issuesByVehicle.get(issue.vehicleId) ?? [];
-    list.push(issue);
+    list.push({ ...issue, photos: issuePhotosByIssueId.get(issue.id) ?? [] });
     issuesByVehicle.set(issue.vehicleId, list);
   }
 

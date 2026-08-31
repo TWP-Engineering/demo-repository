@@ -19,6 +19,7 @@ export type VehicleIssueEntry = {
   mileage: number | null;
   description: string;
   reportedAt: Date;
+  photos: { id: number; fileName: string }[];
 };
 
 function issueDate(reportedAt: Date): string {
@@ -127,6 +128,21 @@ export function IssueHistoryDialog({
                   {issue.mileage != null && <span>{issue.mileage.toLocaleString()} km</span>}
                 </div>
                 <p className="whitespace-pre-wrap">{issue.description}</p>
+                {issue.photos.length > 0 && (
+                  <div className="flex flex-wrap gap-3">
+                    {issue.photos.map((photo) => (
+                      <a
+                        key={photo.id}
+                        href={`/api/vehicle-issue-photos/${photo.id}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-primary text-xs underline-offset-4 hover:underline"
+                      >
+                        {photo.fileName}
+                      </a>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
           ))}

@@ -117,6 +117,10 @@ export const serviceLogs = pgTable('service_logs', {
   notes: text('notes'),
   fileKey: text('file_key'),
   fileName: text('file_name'),
+  // Only set for driver-submitted logs (Driver Interface "Log Service").
+  driverName: varchar('driver_name', { length: 100 }),
+  serviceBookFileKey: text('service_book_file_key'),
+  serviceBookFileName: text('service_book_file_name'),
 
   createdAt: timestamp('created_at').defaultNow().notNull(),
 });
@@ -220,6 +224,15 @@ export const vehicleIssues = pgTable('vehicle_issues', {
   resolvedAt: timestamp('resolved_at'),
 
   reportedAt: timestamp('reported_at').defaultNow().notNull(),
+});
+
+// 4f2. Vehicle Issue Photos Table (photos attached to a reported issue)
+export const vehicleIssuePhotos = pgTable('vehicle_issue_photos', {
+  id: serial('id').primaryKey(),
+  issueId: integer('issue_id').references(() => vehicleIssues.id, { onDelete: 'cascade' }).notNull(),
+  fileKey: text('file_key').notNull(),
+  fileName: text('file_name').notNull(),
+  uploadedAt: timestamp('uploaded_at').defaultNow().notNull(),
 });
 
 // 4g. Alert Recipients Table (per-trigger-type mailing list, managed from the dashboard)

@@ -136,3 +136,30 @@
 .team-table-scroll-container [data-slot="table-container"]::-webkit-scrollbar {
   display: none;
 }
+
+/* Vehicles table on the Fleet Overview: matching top (native, flipped) and
+   bottom (proxy, see table-bottom-scrollbar.tsx) horizontal scrollbars, both
+   ~40% thicker than the ~16px browser default for an easier click target.
+   Declaring any ::-webkit-scrollbar rule switches the browser out of its
+   themed default rendering, so the thumb/track must be styled explicitly too
+   - otherwise it paints transparent and the (correctly sized) scrollbar
+   becomes invisible. */
+.fleet-vehicles-scroll-container [data-slot="table-container"],
+.fleet-vehicles-scroll-container .fleet-bottom-scrollbar {
+  scrollbar-color: var(--muted-foreground) transparent;
+}
+.fleet-vehicles-scroll-container [data-slot="table-container"]::-webkit-scrollbar,
+.fleet-vehicles-scroll-container .fleet-bottom-scrollbar::-webkit-scrollbar {
+  height: 22px;
+}
+.fleet-vehicles-scroll-container [data-slot="table-container"]::-webkit-scrollbar-track,
+.fleet-vehicles-scroll-container .fleet-bottom-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+.fleet-vehicles-scroll-container [data-slot="table-container"]::-webkit-scrollbar-thumb,
+.fleet-vehicles-scroll-container .fleet-bottom-scrollbar::-webkit-scrollbar-thumb {
+  background-color: var(--muted-foreground);
+  border-radius: 999px;
+  border: 6px solid transparent;
+  background-clip: content-box;
+}

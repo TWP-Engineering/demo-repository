@@ -162,22 +162,33 @@ function ServiceLogRow({
           {log.mileageAtService != null
             ? `${log.mileageAtService.toLocaleString()} km`
             : "—"}
+          {log.driverName ? ` · ${log.driverName}` : ""}
         </div>
       </div>
-      {log.fileKey && log.fileName ? (
-        <a
-          href={`/api/service-invoices/${log.id}`}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="text-muted-foreground max-w-[45%] shrink-0 truncate text-xs underline-offset-4 hover:underline"
-        >
-          {log.fileName}
-        </a>
-      ) : (
-        <span className="text-muted-foreground shrink-0 text-xs">
-          No file
-        </span>
-      )}
+      <div className="flex shrink-0 flex-col items-end gap-0.5">
+        {log.fileKey && log.fileName ? (
+          <a
+            href={`/api/service-invoices/${log.id}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-muted-foreground max-w-[160px] truncate text-xs underline-offset-4 hover:underline"
+          >
+            {log.fileName}
+          </a>
+        ) : (
+          <span className="text-muted-foreground text-xs">No file</span>
+        )}
+        {log.serviceBookFileKey && log.serviceBookFileName && (
+          <a
+            href={`/api/service-invoices/${log.id}?file=book`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-muted-foreground max-w-[160px] truncate text-xs underline-offset-4 hover:underline"
+          >
+            Service book
+          </a>
+        )}
+      </div>
     </div>
   );
 }
