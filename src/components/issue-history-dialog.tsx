@@ -223,7 +223,7 @@ function ResolvedIssuesDialog({
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         <Button type="button" variant="outline" size="sm" className="w-full">
-          View Issues History
+          View Issues History ({resolvedMerged.length})
         </Button>
       </DialogTrigger>
       <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-lg">
