@@ -122,7 +122,7 @@ def _write_context(pull_request: PullRequest) -> Path:
     temp_dir = PROJECT_PATHS.state_root / "tmp"
     temp_dir.mkdir(parents=True, exist_ok=True)
     path = temp_dir / f"pr_review_{pull_request.number}.md"
-    path.write_text(_review_context(pull_request))
+    path.write_text(_review_context(pull_request), encoding="utf-8")
     return path
 
 
