@@ -15,7 +15,7 @@ from src.utils import git, worktrees
 
 def read_text(path: Path) -> str:
     try:
-        return path.read_text()
+        return path.read_text(encoding="utf-8")
     except UnicodeDecodeError:
         return "[Skipped binary or non-text file]"
     except OSError as error:

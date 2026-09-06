@@ -132,7 +132,7 @@ def _write_report(username: str, start: date, end: date, records: list[logs.Work
     temp_dir = PROJECT_PATHS.state_root / "tmp"
     temp_dir.mkdir(parents=True, exist_ok=True)
     output_path = temp_dir / _report_filename(username, start)
-    output_path.write_text(_report_template(username, start, end, records))
+    output_path.write_text(_report_template(username, start, end, records), encoding="utf-8")
     return output_path
 
 

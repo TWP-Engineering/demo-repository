@@ -178,7 +178,7 @@ def run(
 
     relative = path.relative_to(PROJECT_PATHS.project_root)
     typer.echo(f"Pull request review context written to: {relative}")
-    typer.echo(f"Line count: {len(path.read_text().splitlines())}")
+    typer.echo(f"Line count: {len(path.read_text(encoding='utf-8').splitlines())}")
     typer.echo("")
     typer.echo("You must read this file in full before reviewing the pull request.")
     typer.echo("You must report review findings to the user before proposing approval or merge.")
