@@ -210,7 +210,7 @@ def _prepare(target: str, source: str, destination: str) -> None:
     _require_promotion_available(destination)
     _checkout_source(source)
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(_description_template(source, destination), encoding="utf-8")
+    path.write_text(_description_template(source, destination))
     relative = path.relative_to(PROJECT_PATHS.project_root)
     typer.echo("PROMOTION PREPARATION STARTED")
     typer.echo("")
@@ -248,7 +248,7 @@ def _execute(target: str, source: str, destination: str) -> None:
             err=True,
         )
         raise typer.Exit(code=1)
-    description = description_path.read_text(encoding="utf-8").strip()
+    description = description_path.read_text().strip()
     placeholders = DESCRIPTION_PLACEHOLDER_PATTERN.findall(description)
     if placeholders:
         typer.echo("Promotion description draft still contains placeholders:", err=True)
