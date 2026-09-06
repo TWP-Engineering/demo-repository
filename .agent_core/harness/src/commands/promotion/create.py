@@ -210,7 +210,7 @@ def _prepare(target: str, source: str, destination: str) -> None:
     _require_promotion_available(destination)
     _checkout_source(source)
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(_description_template(source, destination))
+    path.write_text(_description_template(source, destination), encoding="utf-8")
     relative = path.relative_to(PROJECT_PATHS.project_root)
     typer.echo("PROMOTION PREPARATION STARTED")
     typer.echo("")
