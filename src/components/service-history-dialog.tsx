@@ -20,17 +20,20 @@ import { cn, formatDisplayDate } from "@/lib/utils";
 type ServiceLog = InferSelectModel<typeof serviceLogs>;
 
 const INVOICE_TYPE_OPTIONS = ["Service", "Repair"] as const;
+const INVOICE_AGE_OPTIONS = ["New", "Old"] as const;
 
 function InvoiceTypeToggle({
+  options,
   value,
   onChange,
 }: {
+  options: readonly string[];
   value: string;
   onChange: (value: string) => void;
 }) {
   return (
     <div className="flex gap-1">
-      {INVOICE_TYPE_OPTIONS.map((option) => (
+      {options.map((option) => (
         <button
           key={option}
           type="button"
@@ -55,6 +58,7 @@ function AddInvoiceForm({ vehicleId }: { vehicleId: number }) {
   const [file, setFile] = useState<File | null>(null);
   const [mileage, setMileage] = useState("");
   const [invoiceType, setInvoiceType] = useState("");
+  const [invoiceAge, setInvoiceAge] = useState("");
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
 
@@ -74,11 +78,16 @@ function AddInvoiceForm({ vehicleId }: { vehicleId: number }) {
       setError("Select whether this invoice is for a service or a repair.");
       return;
     }
+    if (!invoiceAge) {
+      setError("Select whether this is a new or an old invoice.");
+      return;
+    }
 
     const formData = new FormData();
     formData.set("vehicleId", String(vehicleId));
     formData.set("mileage", mileage);
     formData.set("invoiceType", invoiceType);
+    formData.set("invoiceAge", invoiceAge);
     formData.set("file", file);
 
     startTransition(async () => {
@@ -87,6 +96,7 @@ function AddInvoiceForm({ vehicleId }: { vehicleId: number }) {
         setFile(null);
         setMileage("");
         setInvoiceType("");
+        setInvoiceAge("");
         if (fileInputRef.current) fileInputRef.current.value = "";
         router.refresh();
       } catch {
@@ -98,7 +108,7 @@ function AddInvoiceForm({ vehicleId }: { vehicleId: number }) {
   return (
     <form onSubmit={handleSubmit} className="space-y-2 border-b pb-3">
       <div className="flex flex-wrap items-end gap-2">
-        <div className="flex-1 space-y-1">
+        <div className="min-w-[7ch] flex-1 space-y-1">
           <label className="text-muted-foreground text-xs">
             Mileage (km)
           </label>
@@ -108,6 +118,7 @@ function AddInvoiceForm({ vehicleId }: { vehicleId: number }) {
             value={mileage}
             onChange={(e) => setMileage(e.target.value)}
             placeholder="e.g. 35265"
+            className="min-w-[7ch]"
           />
         </div>
         <div className="flex-1 space-y-1">
@@ -123,7 +134,19 @@ function AddInvoiceForm({ vehicleId }: { vehicleId: number }) {
         </div>
         <div className="space-y-1">
           <label className="text-muted-foreground text-xs">Type</label>
-          <InvoiceTypeToggle value={invoiceType} onChange={setInvoiceType} />
+          <InvoiceTypeToggle
+            options={INVOICE_TYPE_OPTIONS}
+            value={invoiceType}
+            onChange={setInvoiceType}
+          />
+        </div>
+        <div className="space-y-1">
+          <label className="text-muted-foreground text-xs">Invoice</label>
+          <InvoiceTypeToggle
+            options={INVOICE_AGE_OPTIONS}
+            value={invoiceAge}
+            onChange={setInvoiceAge}
+          />
         </div>
         <Button type="submit" size="sm" disabled={isPending}>
           {isPending ? "Uploading..." : "Add Invoice"}
@@ -286,7 +309,7 @@ export function ServiceHistoryDialog({
           <Wrench className="size-4" />({logs.length})
         </button>
       </DialogTrigger>
-      <DialogContent>
+      <DialogContent className="sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>{registrationNumber} - Maintenance History</DialogTitle>
         </DialogHeader>

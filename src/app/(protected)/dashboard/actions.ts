@@ -309,6 +309,7 @@ export async function uploadServiceInvoice(formData: FormData) {
   const vehicleId = Number(formData.get("vehicleId"));
   const mileage = Number(formData.get("mileage"));
   const invoiceType = formData.get("invoiceType");
+  const invoiceAge = formData.get("invoiceAge");
   const file = formData.get("file");
 
   if (!Number.isInteger(vehicleId)) {
@@ -323,6 +324,10 @@ export async function uploadServiceInvoice(formData: FormData) {
   ) {
     throw new Error("Select whether this invoice is for a service or a repair.");
   }
+  if (invoiceAge !== "New" && invoiceAge !== "Old") {
+    throw new Error("Select whether this is a new or an old invoice.");
+  }
+  const isNewInvoice = invoiceAge === "New";
   if (!(file instanceof File) || file.size === 0) {
     throw new Error("No file provided.");
   }
@@ -352,19 +357,21 @@ export async function uploadServiceInvoice(formData: FormData) {
       fileName: file.name,
     });
 
-    await recordMileageAndRefreshVehicle(tx, {
-      vehicleId,
-      mileage,
-      source: "Service Invoice",
-    });
+    if (isNewInvoice) {
+      await recordMileageAndRefreshVehicle(tx, {
+        vehicleId,
+        mileage,
+        source: "Service Invoice",
+      });
 
-    await tx
-      .update(vehicles)
-      .set({
-        nextServiceDueMileage: mileage + 10000,
-        updatedAt: new Date(),
-      })
-      .where(eq(vehicles.id, vehicleId));
+      await tx
+        .update(vehicles)
+        .set({
+          ...(invoiceType === "Service" ? { nextServiceDueMileage: mileage + 10000 } : {}),
+          updatedAt: new Date(),
+        })
+        .where(eq(vehicles.id, vehicleId));
+    }
   });
 
   await checkAndSendServiceDueAlert(vehicleId);
@@ -465,6 +472,57 @@ export async function resolveVehicleIssues(vehicleId: number, ids: number[]) {
     .update(vehicleIssues)
     .set({ resolvedAt: new Date() })
     .where(and(inArray(vehicleIssues.id, ids), eq(vehicleIssues.vehicleId, vehicleId)));
+
+  revalidatePath("/dashboard");
+}
+
+export async function resolveChecklistItems(itemIds: number[]) {
+  const session = await auth.api.getSession({ headers: await headers() });
+  if (!session) {
+    throw new Error("Not authenticated.");
+  }
+  if (itemIds.length === 0) {
+    throw new Error("No issues selected.");
+  }
+
+  await db
+    .update(vehicleChecklistItems)
+    .set({ resolvedAt: new Date() })
+    .where(inArray(vehicleChecklistItems.id, itemIds));
+
+  revalidatePath("/dashboard");
+}
+
+export async function restoreVehicleIssues(vehicleId: number, ids: number[]) {
+  const session = await auth.api.getSession({ headers: await headers() });
+  if (!session) {
+    throw new Error("Not authenticated.");
+  }
+  if (!Number.isInteger(vehicleId) || ids.length === 0) {
+    throw new Error("No issues selected.");
+  }
+
+  await db
+    .update(vehicleIssues)
+    .set({ resolvedAt: null })
+    .where(and(inArray(vehicleIssues.id, ids), eq(vehicleIssues.vehicleId, vehicleId)));
+
+  revalidatePath("/dashboard");
+}
+
+export async function restoreChecklistItems(itemIds: number[]) {
+  const session = await auth.api.getSession({ headers: await headers() });
+  if (!session) {
+    throw new Error("Not authenticated.");
+  }
+  if (itemIds.length === 0) {
+    throw new Error("No issues selected.");
+  }
+
+  await db
+    .update(vehicleChecklistItems)
+    .set({ resolvedAt: null })
+    .where(inArray(vehicleChecklistItems.id, itemIds));
 
   revalidatePath("/dashboard");
 }

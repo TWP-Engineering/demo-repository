@@ -6,6 +6,7 @@ import { getAlertRecipients } from "@/lib/alert-recipients";
 import {
   ChecklistAlertEmail,
   type ChecklistAlertFlaggedItem,
+  type ChecklistAlertSection,
 } from "@/emails/templates/checklist-alert-email";
 
 export function getFlaggedItems(
@@ -22,19 +23,18 @@ export function getFlaggedItems(
 }
 
 export async function sendChecklistAlertEmail(props: {
-  registrationNumber: string;
-  checklistLabel: string;
+  title: string;
   driverName: string;
   checklistDate: string;
   tripName?: string | null;
   towingTrailerRegistration?: string | null;
-  flaggedItems: ChecklistAlertFlaggedItem[];
-  notesLabel: string;
-  notesText?: string | null;
+  sections: ChecklistAlertSection[];
 }) {
-  const hasFlaggedItems = props.flaggedItems.length > 0;
-  const hasNotes = Boolean(props.notesText && props.notesText.trim());
-  if (!hasFlaggedItems && !hasNotes) return;
+  const sectionsWithContent = props.sections.filter(
+    (section) =>
+      section.flaggedItems.length > 0 || Boolean(section.notesText && section.notesText.trim())
+  );
+  if (sectionsWithContent.length === 0) return;
 
   const recipients = await getAlertRecipients("Checklists");
   if (recipients.length === 0) return;
@@ -42,9 +42,14 @@ export async function sendChecklistAlertEmail(props: {
   try {
     await sendEmail({
       to: recipients,
-      subject: `${props.checklistLabel} flagged - ${props.registrationNumber}`,
+      subject: props.title,
       react: ChecklistAlertEmail({
-        ...props,
+        title: props.title,
+        driverName: props.driverName,
+        checklistDate: props.checklistDate,
+        tripName: props.tripName,
+        towingTrailerRegistration: props.towingTrailerRegistration,
+        sections: sectionsWithContent,
         dashboardUrl: `${serverEnv.NEXT_PUBLIC_APP_URL}/dashboard`,
       }),
     });

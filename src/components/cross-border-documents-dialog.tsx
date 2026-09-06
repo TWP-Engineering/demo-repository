@@ -12,7 +12,11 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { formatDisplayDate, formatMonthYear } from "@/lib/utils";
-import { expiryStatusClassName } from "@/components/fleet-badges";
+import { expiryBadgeClassName } from "@/lib/expiry-status";
+
+// IBDF/TIP only turns orange inside its final week, unlike the 30-day
+// warning window used elsewhere (e.g. License Disc).
+const IBDF_TIP_WARNING_THRESHOLD_DAYS = 6;
 
 type VehicleDocument = InferSelectModel<typeof vehicleDocuments>;
 
@@ -65,12 +69,12 @@ export function CrossBorderDocumentsDialog({
       <DialogTrigger asChild>
         <button type="button" className="flex flex-wrap gap-1">
           {tip && (
-            <Badge className={expiryStatusClassName(tip.expiryDate)}>
+            <Badge className={expiryBadgeClassName(tip.expiryDate, IBDF_TIP_WARNING_THRESHOLD_DAYS)}>
               TIP {formatMonthYear(tip.expiryDate)}
             </Badge>
           )}
           {ibdf && (
-            <Badge className={expiryStatusClassName(ibdf.expiryDate)}>
+            <Badge className={expiryBadgeClassName(ibdf.expiryDate, IBDF_TIP_WARNING_THRESHOLD_DAYS)}>
               IBDF {formatMonthYear(ibdf.expiryDate)}
             </Badge>
           )}

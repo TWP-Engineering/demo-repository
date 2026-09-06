@@ -66,7 +66,19 @@ async function uploadChecklistPhotos(
   );
 }
 
-export async function submitVehicleChecklist(formData: FormData) {
+type VehicleChecklistInsertResult = {
+  vehicleId: number;
+  registrationNumber: string;
+  checklistTypeRaw: string;
+  driverName: string;
+  checklistDate: string;
+  tripName: string | null;
+  towingTrailerRegistration: string | null;
+  flaggedItems: ReturnType<typeof getFlaggedItems>;
+  damagesNotes: string | null;
+};
+
+async function insertVehicleChecklist(formData: FormData): Promise<VehicleChecklistInsertResult> {
   const vehicleId = Number(formData.get("vehicleId"));
   const driverName = requiredString(formData.get("driverName"));
   const currentLocation = optionalString(formData.get("currentLocation"));
@@ -203,34 +215,40 @@ export async function submitVehicleChecklist(formData: FormData) {
       })
       .where(eq(vehicles.id, vehicleId));
 
-    if (trailerId && currentLocation) {
+    if (trailerId) {
       await tx
         .update(vehicles)
-        .set({ currentLocation, updatedAt: new Date() })
+        .set({
+          landSupportName: driverName,
+          ...(currentLocation ? { currentLocation } : {}),
+          updatedAt: new Date(),
+        })
         .where(eq(vehicles.id, trailerId));
     }
   });
 
-  await sendChecklistAlertEmail({
+  return {
+    vehicleId,
     registrationNumber: vehicle.registrationNumber,
-    checklistLabel: `Vehicle Checklist (${checklistTypeRaw})`,
+    checklistTypeRaw,
     driverName,
     checklistDate: formatDisplayDate(checklistDate),
     tripName,
     towingTrailerRegistration: trailer?.registrationNumber ?? null,
-    flaggedItems: getFlaggedItems(itemRows, (key) =>
-      resolveItemLabel(key, checklistTypeRaw)
-    ),
-    notesLabel: "Damages/Defects",
-    notesText: damagesNotes,
-  });
-
-  await checkAndSendServiceDueAlert(vehicleId);
-
-  revalidatePath("/dashboard");
+    flaggedItems: getFlaggedItems(itemRows, (key) => resolveItemLabel(key, checklistTypeRaw)),
+    damagesNotes,
+  };
 }
 
-export async function submitToolkitChecklist(formData: FormData) {
+type ToolkitChecklistInsertResult = {
+  registrationNumber: string;
+  driverName: string;
+  checklistDate: string;
+  flaggedItems: ReturnType<typeof getFlaggedItems>;
+  notes: string | null;
+};
+
+async function insertToolkitChecklist(formData: FormData): Promise<ToolkitChecklistInsertResult> {
   const vehicleId = Number(formData.get("vehicleId"));
   const driverName = requiredString(formData.get("driverName"));
   const checklistDate = requiredString(formData.get("checklistDate"));
@@ -280,15 +298,65 @@ export async function submitToolkitChecklist(formData: FormData) {
     }
   });
 
-  await sendChecklistAlertEmail({
+  return {
     registrationNumber: vehicle.registrationNumber,
-    checklistLabel: "Toolkit Checklist",
     driverName,
     checklistDate: formatDisplayDate(checklistDate),
     flaggedItems: getFlaggedItems(itemRows, resolveToolkitItemLabel),
-    notesLabel: "Notes",
-    notesText: notes,
+    notes,
+  };
+}
+
+export async function submitToolkitChecklist(formData: FormData) {
+  const result = await insertToolkitChecklist(formData);
+
+  await sendChecklistAlertEmail({
+    title: `Toolkit Checklist - ${result.registrationNumber}`,
+    driverName: result.driverName,
+    checklistDate: result.checklistDate,
+    sections: [
+      {
+        sectionLabel: "Toolkit Checklist",
+        flaggedItems: result.flaggedItems,
+        notesLabel: "Notes",
+        notesText: result.notes,
+      },
+    ],
   });
+
+  revalidatePath("/dashboard");
+}
+
+export async function submitVehicleAndToolkitChecklist(
+  vehicleFormData: FormData,
+  toolkitFormData: FormData
+) {
+  const vehicleResult = await insertVehicleChecklist(vehicleFormData);
+  const toolkitResult = await insertToolkitChecklist(toolkitFormData);
+
+  await sendChecklistAlertEmail({
+    title: `${vehicleResult.checklistTypeRaw} Checklist - ${vehicleResult.registrationNumber}`,
+    driverName: vehicleResult.driverName,
+    checklistDate: vehicleResult.checklistDate,
+    tripName: vehicleResult.tripName,
+    towingTrailerRegistration: vehicleResult.towingTrailerRegistration,
+    sections: [
+      {
+        sectionLabel: `Vehicle Checklist (${vehicleResult.checklistTypeRaw})`,
+        flaggedItems: vehicleResult.flaggedItems,
+        notesLabel: "Damages/Defects",
+        notesText: vehicleResult.damagesNotes,
+      },
+      {
+        sectionLabel: "Toolkit Checklist",
+        flaggedItems: toolkitResult.flaggedItems,
+        notesLabel: "Notes",
+        notesText: toolkitResult.notes,
+      },
+    ],
+  });
+
+  await checkAndSendServiceDueAlert(vehicleResult.vehicleId);
 
   revalidatePath("/dashboard");
 }

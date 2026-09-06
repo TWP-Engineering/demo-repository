@@ -3,13 +3,14 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { Folder, ClipboardList, AlertTriangle, Stamp, Wrench } from "lucide-react";
+import { Folder, ClipboardList, AlertTriangle, Stamp, Wrench, Download, Clock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { selectClassName } from "@/components/vehicle-checklist-form";
 import { TyreLogDialog } from "@/components/tyre-log-dialog";
 import { ReportIssueDialog } from "@/components/report-issue-dialog";
 import { AddCrossBorderDocumentDialog } from "@/components/add-cross-border-document-dialog";
 import { LogServiceDialog } from "@/components/log-service-dialog";
+import { VehicleOverviewDialog, type VehicleOverviewEntry } from "@/components/vehicle-overview-dialog";
 
 export type DriverFleetOption = {
   id: number;
@@ -43,6 +44,7 @@ const outlineLeavesClassName = `${outlineTileClassName} !border-[#bdcc9f]`;
 const outlineRiverClassName = `${outlineTileClassName} !border-[#4c7d7c]`;
 const outlineSkyClassName = `${outlineTileClassName} !border-[#bcdee4]`;
 const outlineRedClassName = `${outlineTileClassName} !border-red-500`;
+const outlineDustClassName = `${outlineTileClassName} !border-[#e6e0d4]`;
 
 // Every button centers its icon+label as one group, so each icon's x
 // position depends on that button's own label width - they don't line up
@@ -76,9 +78,11 @@ function useAlignIconsToReference(
 export function DriverInterfaceMenu({
   fleet,
   documentsByVehicleId,
+  overviewByVehicleId,
 }: {
   fleet: DriverFleetOption[];
   documentsByVehicleId: Record<number, DriverDocumentEntry[]>;
+  overviewByVehicleId: Record<number, VehicleOverviewEntry[]>;
 }) {
   const [view, setView] = useState<"menu" | "documents">("menu");
   const [selectedId, setSelectedId] = useState("");
@@ -158,6 +162,18 @@ export function DriverInterfaceMenu({
             </Button>
           }
         />
+        <VehicleOverviewDialog
+          fleet={fleet}
+          overviewByVehicleId={overviewByVehicleId}
+          trigger={
+            <Button variant="outline" className={`${outlineDustClassName} w-[80%]`}>
+              <span className={tileIconSlotClassName}>
+                <Clock className="size-7" />
+              </span>
+              Issue History
+            </Button>
+          }
+        />
         <ReportIssueDialog
           fleet={fleet}
           trigger={
@@ -207,6 +223,13 @@ export function DriverInterfaceMenu({
         </select>
       </div>
 
+      <Button variant="outline" className="w-full !border-black !bg-black !text-white hover:!bg-neutral-800" asChild>
+        <a href="/twp-safari-checklist.pdf" download>
+          <Download className="size-4" />
+          TWP Safari Checklist
+        </a>
+      </Button>
+
       {selectedId && (
         <div className="space-y-2">
           {documents.length === 0 ? (
@@ -222,7 +245,7 @@ export function DriverInterfaceMenu({
                 rel="noopener noreferrer"
                 className="hover:bg-accent flex items-center justify-between rounded-md border px-3 py-2 text-sm"
               >
-                <span>{doc.documentType}</span>
+                <span className="!text-black">{doc.documentType}</span>
                 <span className="text-muted-foreground text-xs underline-offset-4">
                   Download
                 </span>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { GripVertical, Wrench, ClipboardList, Folder, Gauge } from "lucide-react";
+import { GripVertical, Wrench, ClipboardList, Folder, Gauge, AlertTriangle } from "lucide-react";
 import type { InferSelectModel } from "drizzle-orm";
 import type { vehicles, vehicleDocuments, serviceLogs, vehiclePhotos } from "@/db/schema";
 import { cn } from "@/lib/utils";
@@ -19,6 +19,7 @@ import {
   type ToolkitChecklistWithItems,
 } from "@/components/checklist-history-dialog";
 import { IssueHistoryDialog, type VehicleIssueEntry } from "@/components/issue-history-dialog";
+import type { ChecklistFlagEntry } from "@/lib/checklist-flags";
 import { CrossBorderDocumentsDialog } from "@/components/cross-border-documents-dialog";
 import { TableBottomScrollbar } from "@/components/table-bottom-scrollbar";
 import {
@@ -90,7 +91,10 @@ function renderCell(
   vehicleRegById: Map<number, string>,
   tyreLogsByVehicle: Map<number, TyreLogEntry[]>,
   photosByVehicle: Map<number, VehiclePhoto[]>,
-  issuesByVehicle: Map<number, VehicleIssueEntry[]>
+  issuesByVehicle: Map<number, VehicleIssueEntry[]>,
+  checklistFlagsByVehicle: Map<number, ChecklistFlagEntry[]>,
+  resolvedIssuesByVehicle: Map<number, VehicleIssueEntry[]>,
+  resolvedChecklistFlagsByVehicle: Map<number, ChecklistFlagEntry[]>
 ) {
   switch (key) {
     case "callsign":
@@ -170,6 +174,9 @@ function renderCell(
           vehicleId={vehicle.id}
           registrationNumber={vehicle.registrationNumber}
           issues={issuesByVehicle.get(vehicle.id) ?? []}
+          checklistFlags={checklistFlagsByVehicle.get(vehicle.id) ?? []}
+          resolvedIssues={resolvedIssuesByVehicle.get(vehicle.id) ?? []}
+          resolvedChecklistFlags={resolvedChecklistFlagsByVehicle.get(vehicle.id) ?? []}
         />
       );
     case "checklistHistory":
@@ -230,6 +237,9 @@ export function VehiclesTable({
   tyreLogsByVehicle,
   photosByVehicle,
   issuesByVehicle,
+  checklistFlagsByVehicle,
+  resolvedIssuesByVehicle,
+  resolvedChecklistFlagsByVehicle,
 }: {
   vehicles: Vehicle[];
   trailers: Vehicle[];
@@ -241,6 +251,9 @@ export function VehiclesTable({
   tyreLogsByVehicle: Map<number, TyreLogEntry[]>;
   photosByVehicle: Map<number, VehiclePhoto[]>;
   issuesByVehicle: Map<number, VehicleIssueEntry[]>;
+  checklistFlagsByVehicle: Map<number, ChecklistFlagEntry[]>;
+  resolvedIssuesByVehicle: Map<number, VehicleIssueEntry[]>;
+  resolvedChecklistFlagsByVehicle: Map<number, ChecklistFlagEntry[]>;
 }) {
   const { order: fullOrder, moveColumn } = useColumnOrder(
     COLUMN_ORDER_STORAGE_KEY,
@@ -312,6 +325,14 @@ export function VehiclesTable({
                     <GripVertical className="text-muted-foreground size-3.5 shrink-0" />
                     <Gauge className="size-4" aria-label={COLUMN_LABELS.mileage} />
                   </span>
+                ) : columnKey === "issues" ? (
+                  <span
+                    className="inline-flex items-center gap-1"
+                    title={COLUMN_LABELS.issues}
+                  >
+                    <GripVertical className="text-muted-foreground size-3.5 shrink-0" />
+                    <AlertTriangle className="size-4" aria-label={COLUMN_LABELS.issues} />
+                  </span>
                 ) : (
                   <span className="inline-flex items-center gap-1">
                     <GripVertical className="text-muted-foreground size-3.5 shrink-0" />
@@ -345,7 +366,10 @@ export function VehiclesTable({
                     vehicleRegById,
                     tyreLogsByVehicle,
                     photosByVehicle,
-                    issuesByVehicle
+                    issuesByVehicle,
+                    checklistFlagsByVehicle,
+                    resolvedIssuesByVehicle,
+                    resolvedChecklistFlagsByVehicle
                   )}
                 </TableCell>
               ))}

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { GripVertical } from "lucide-react";
+import { GripVertical, AlertTriangle } from "lucide-react";
 import type { InferSelectModel } from "drizzle-orm";
 import type { vehicles, vehicleDocuments, vehiclePhotos } from "@/db/schema";
 import { cn } from "@/lib/utils";
@@ -11,6 +11,7 @@ import { VehicleDocumentsDialog } from "@/components/vehicle-documents-dialog";
 import { VehiclePhotosDialog } from "@/components/vehicle-photos-dialog";
 import { TyreLogSummaryDialog, type TyreLogEntry } from "@/components/tyre-log-summary-dialog";
 import { IssueHistoryDialog, type VehicleIssueEntry } from "@/components/issue-history-dialog";
+import type { ChecklistFlagEntry } from "@/lib/checklist-flags";
 import { CrossBorderDocumentsDialog } from "@/components/cross-border-documents-dialog";
 import { ExpiryBadge, BoolBadge, DateExpiryBadge } from "@/components/fleet-badges";
 import { ArchiveAssetButton } from "@/components/archive-asset-button";
@@ -34,6 +35,7 @@ type ColumnKey =
   | "documents"
   | "tyreLog"
   | "location"
+  | "driver"
   | "issues"
   | "licenseDisc"
   | "ibdfTip"
@@ -47,6 +49,7 @@ const COLUMN_LABELS: Record<ColumnKey, string> = {
   documents: "Documents",
   tyreLog: "Tyres",
   location: "Location",
+  driver: "Latest Driver",
   issues: "Issues",
   licenseDisc: "License Disc",
   ibdfTip: "IBDF/TIP",
@@ -57,6 +60,8 @@ const COLUMN_LABELS: Record<ColumnKey, string> = {
 
 const DEFAULT_COLUMN_ORDER = Object.keys(COLUMN_LABELS) as ColumnKey[];
 
+const HIDDEN_COLUMNS = new Set<ColumnKey>(["aaCarnet", "insurance", "policeClearance"]);
+
 const COLUMN_ORDER_STORAGE_KEY = "trailers-table-column-order";
 
 function renderCell(
@@ -65,7 +70,10 @@ function renderCell(
   documentsByVehicle: Map<number, VehicleDocument[]>,
   tyreLogsByVehicle: Map<number, TyreLogEntry[]>,
   photosByVehicle: Map<number, VehiclePhoto[]>,
-  issuesByVehicle: Map<number, VehicleIssueEntry[]>
+  issuesByVehicle: Map<number, VehicleIssueEntry[]>,
+  checklistFlagsByVehicle: Map<number, ChecklistFlagEntry[]>,
+  resolvedIssuesByVehicle: Map<number, VehicleIssueEntry[]>,
+  resolvedChecklistFlagsByVehicle: Map<number, ChecklistFlagEntry[]>
 ) {
   switch (key) {
     case "registration":
@@ -105,12 +113,17 @@ function renderCell(
       );
     case "location":
       return trailer.currentLocation ?? "—";
+    case "driver":
+      return trailer.landSupportName ?? "—";
     case "issues":
       return (
         <IssueHistoryDialog
           vehicleId={trailer.id}
           registrationNumber={trailer.registrationNumber}
           issues={issuesByVehicle.get(trailer.id) ?? []}
+          checklistFlags={checklistFlagsByVehicle.get(trailer.id) ?? []}
+          resolvedIssues={resolvedIssuesByVehicle.get(trailer.id) ?? []}
+          resolvedChecklistFlags={resolvedChecklistFlagsByVehicle.get(trailer.id) ?? []}
         />
       );
     case "licenseDisc":
@@ -137,17 +150,24 @@ export function TrailersTable({
   tyreLogsByVehicle,
   photosByVehicle,
   issuesByVehicle,
+  checklistFlagsByVehicle,
+  resolvedIssuesByVehicle,
+  resolvedChecklistFlagsByVehicle,
 }: {
   trailers: Vehicle[];
   documentsByVehicle: Map<number, VehicleDocument[]>;
   tyreLogsByVehicle: Map<number, TyreLogEntry[]>;
   photosByVehicle: Map<number, VehiclePhoto[]>;
   issuesByVehicle: Map<number, VehicleIssueEntry[]>;
+  checklistFlagsByVehicle: Map<number, ChecklistFlagEntry[]>;
+  resolvedIssuesByVehicle: Map<number, VehicleIssueEntry[]>;
+  resolvedChecklistFlagsByVehicle: Map<number, ChecklistFlagEntry[]>;
 }) {
-  const { order, moveColumn } = useColumnOrder(
+  const { order: fullOrder, moveColumn } = useColumnOrder(
     COLUMN_ORDER_STORAGE_KEY,
     DEFAULT_COLUMN_ORDER
   );
+  const order = fullOrder.filter((columnKey) => !HIDDEN_COLUMNS.has(columnKey));
   const [draggingKey, setDraggingKey] = useState<ColumnKey | null>(null);
 
   if (trailers.length === 0) {
@@ -170,10 +190,20 @@ export function TrailersTable({
               onDragStateChange={setDraggingKey}
               onReorder={moveColumn}
             >
-              <span className="inline-flex items-center gap-1">
-                <GripVertical className="text-muted-foreground size-3.5 shrink-0" />
-                {COLUMN_LABELS[columnKey]}
-              </span>
+              {columnKey === "issues" ? (
+                <span
+                  className="inline-flex items-center gap-1"
+                  title={COLUMN_LABELS.issues}
+                >
+                  <GripVertical className="text-muted-foreground size-3.5 shrink-0" />
+                  <AlertTriangle className="size-4" aria-label={COLUMN_LABELS.issues} />
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1">
+                  <GripVertical className="text-muted-foreground size-3.5 shrink-0" />
+                  {COLUMN_LABELS[columnKey]}
+                </span>
+              )}
             </SortableColumnHead>
           ))}
           <TableHead></TableHead>
@@ -193,7 +223,10 @@ export function TrailersTable({
                 documentsByVehicle,
                 tyreLogsByVehicle,
                 photosByVehicle,
-                issuesByVehicle
+                issuesByVehicle,
+                checklistFlagsByVehicle,
+                resolvedIssuesByVehicle,
+                resolvedChecklistFlagsByVehicle
               )}
               </TableCell>
             ))}

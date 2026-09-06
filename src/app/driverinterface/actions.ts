@@ -18,7 +18,7 @@ import { sendIssueReportEmail } from "@/lib/issue-alerts";
 import { checkAndSendServiceDueAlert } from "@/lib/fleet-alerts";
 import { s3, S3_BUCKET } from "@/lib/s3";
 import {
-  TYRE_POSITION_LABELS,
+  ALL_TYRE_POSITION_LABELS,
   TRAILER_TYRE_POSITION_LABELS,
   TYRE_CONDITION_OPTIONS,
   TYRE_TYPE_OPTIONS,
@@ -92,7 +92,7 @@ export async function submitTyreLog(formData: FormData) {
   const isTrailer = vehicle.assetType === "Trailer";
   const validPositions: readonly string[] = isTrailer
     ? TRAILER_TYRE_POSITION_LABELS
-    : TYRE_POSITION_LABELS;
+    : ALL_TYRE_POSITION_LABELS;
 
   let tyres: unknown;
   try {
@@ -175,6 +175,16 @@ export async function submitVehicleIssue(formData: FormData) {
   const description = requiredString(formData.get("description"));
   const mileageRaw = formData.get("mileage");
   const mileageInput = typeof mileageRaw === "string" ? mileageRaw : "";
+  const severityRaw = formData.get("severity");
+  const severity = severityRaw === "Major" ? "Major" : "Minor";
+  const isMajor = severity === "Major";
+  const location = isMajor ? requiredString(formData.get("location")) : null;
+  const incidentAtRaw = isMajor ? requiredString(formData.get("incidentAt")) : null;
+  const incidentAt = incidentAtRaw ? new Date(incidentAtRaw) : null;
+  if (isMajor && (!incidentAt || Number.isNaN(incidentAt.getTime()))) {
+    throw new Error("Invalid date and time.");
+  }
+  const isMotorVehicleAccident = formData.get("isMotorVehicleAccident") === "true";
 
   if (!Number.isInteger(vehicleId)) {
     throw new Error("Choose a vehicle.");
@@ -213,6 +223,10 @@ export async function submitVehicleIssue(formData: FormData) {
         driverName,
         mileage,
         description,
+        severity,
+        location,
+        incidentAt,
+        isMotorVehicleAccident,
         reportedAt,
       })
       .returning({ id: vehicleIssues.id });
@@ -247,6 +261,10 @@ export async function submitVehicleIssue(formData: FormData) {
     mileage,
     description,
     reportedAt,
+    severity,
+    location,
+    incidentAt,
+    isMotorVehicleAccident,
   });
 }
 
@@ -387,7 +405,7 @@ export async function submitServiceLog(formData: FormData) {
     await tx
       .update(vehicles)
       .set({
-        nextServiceDueMileage: mileage + 10000,
+        ...(invoiceTypeRaw === "Service" ? { nextServiceDueMileage: mileage + 10000 } : {}),
         landSupportName: driverName,
         updatedAt: reportedAt,
       })

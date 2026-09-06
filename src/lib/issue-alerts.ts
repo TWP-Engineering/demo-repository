@@ -11,14 +11,22 @@ export async function sendIssueReportEmail(props: {
   mileage: number | null;
   description: string;
   reportedAt: Date;
+  severity: "Minor" | "Major";
+  location: string | null;
+  incidentAt: Date | null;
+  isMotorVehicleAccident: boolean;
 }) {
   const recipients = await getAlertRecipients("Issues");
   if (recipients.length === 0) return;
 
+  const isMajor = props.severity === "Major";
+
   try {
     await sendEmail({
       to: recipients,
-      subject: `Issue reported - ${props.registrationNumber}`,
+      subject: isMajor
+        ? `MAJOR ISSUE reported - ${props.registrationNumber}`
+        : `Issue reported - ${props.registrationNumber}`,
       react: IssueReportEmail({
         registrationNumber: props.registrationNumber,
         driverName: props.driverName,
@@ -28,6 +36,13 @@ export async function sendIssueReportEmail(props: {
           dateStyle: "medium",
           timeStyle: "short",
         }),
+        severity: props.severity,
+        location: props.location,
+        incidentAt: props.incidentAt?.toLocaleString("en-US", {
+          dateStyle: "medium",
+          timeStyle: "short",
+        }) ?? null,
+        isMotorVehicleAccident: props.isMotorVehicleAccident,
         dashboardUrl: `${serverEnv.NEXT_PUBLIC_APP_URL}/dashboard`,
       }),
     });

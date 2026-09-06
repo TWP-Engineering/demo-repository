@@ -11,6 +11,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
+import { compressImage } from "@/lib/image-compression";
 import { selectClassName } from "@/components/vehicle-checklist-form";
 import { submitCrossBorderDocument } from "@/app/driverinterface/actions";
 import { fleetOptionLabel, type DriverFleetOption } from "@/components/driver-interface-menu";
@@ -171,7 +172,14 @@ export function AddCrossBorderDocumentDialog({
                 accept="image/*"
                 capture="environment"
                 className="block w-full text-xs"
-                onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+                onChange={(e) => {
+                  const raw = e.target.files?.[0] ?? null;
+                  if (!raw) {
+                    setFile(null);
+                    return;
+                  }
+                  compressImage(raw).then(setFile);
+                }}
               />
             </div>
 

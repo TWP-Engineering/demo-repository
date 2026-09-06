@@ -9,7 +9,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { formatDisplayDate } from "@/lib/utils";
-import { TYRE_POSITION_LABELS } from "@/lib/tyres";
+import { ALL_TYRE_POSITION_LABELS } from "@/lib/tyres";
 
 export type TyreLogEntry = {
   position: string;
@@ -28,7 +28,14 @@ function tyreSignature(entry: TyreLogEntry): string {
 // Groups logged tyres by matching size/type/brand/condition and assigns each
 // group a color, largest group first - so a lone tyre that differs from the
 // other three always lands on red, the second color in the palette.
-const GROUP_COLOR_PALETTE = ["text-neutral-900", "text-red-600", "text-blue-600", "text-orange-500"];
+const GROUP_COLOR_PALETTE = [
+  "text-neutral-900",
+  "text-red-600",
+  "text-blue-600",
+  "text-orange-500",
+  "text-purple-600",
+  "text-emerald-600",
+];
 
 function colorByPosition(entries: TyreLogEntry[]): Map<string, string> {
   const groups = new Map<string, TyreLogEntry[]>();
@@ -57,7 +64,7 @@ function colorByPosition(entries: TyreLogEntry[]): Map<string, string> {
 export function TyreLogSummaryDialog({
   registrationNumber,
   latestLog,
-  positions = TYRE_POSITION_LABELS,
+  positions = ALL_TYRE_POSITION_LABELS,
 }: {
   registrationNumber: string;
   latestLog: TyreLogEntry[];

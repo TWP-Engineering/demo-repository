@@ -10,9 +10,48 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { cn } from "@/lib/utils";
 import { PhotoAttachments, selectClassName } from "@/components/vehicle-checklist-form";
 import { submitVehicleIssue } from "@/app/driverinterface/actions";
 import { fleetOptionLabel, type DriverFleetOption } from "@/components/driver-interface-menu";
+
+const ISSUE_SEVERITY_OPTIONS = ["Minor Issue", "Major Issue"] as const;
+
+// Local <input type="datetime-local"> needs "YYYY-MM-DDTHH:mm" in local time -
+// toISOString() would shift to UTC, so build it from the local field getters.
+function nowForDateTimeLocalInput(): string {
+  const now = new Date();
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}T${pad(now.getHours())}:${pad(now.getMinutes())}`;
+}
+
+function IssueSeverityToggle({
+  value,
+  onChange,
+}: {
+  value: (typeof ISSUE_SEVERITY_OPTIONS)[number] | "";
+  onChange: (value: (typeof ISSUE_SEVERITY_OPTIONS)[number]) => void;
+}) {
+  return (
+    <div className="flex gap-2">
+      {ISSUE_SEVERITY_OPTIONS.map((option) => (
+        <button
+          key={option}
+          type="button"
+          onClick={() => onChange(option)}
+          className={cn(
+            "flex-1 rounded-md border px-3 py-2 text-sm font-medium transition-colors",
+            value === option
+              ? "border-primary bg-primary text-primary-foreground"
+              : "border-input bg-transparent hover:bg-accent"
+          )}
+        >
+          {option}
+        </button>
+      ))}
+    </div>
+  );
+}
 
 export function ReportIssueDialog({
   fleet,
@@ -22,22 +61,31 @@ export function ReportIssueDialog({
   trigger: React.ReactNode;
 }) {
   const [open, setOpen] = useState(false);
+  const [severity, setSeverity] = useState<(typeof ISSUE_SEVERITY_OPTIONS)[number] | "">("");
   const [vehicleId, setVehicleId] = useState("");
   const [driverName, setDriverName] = useState("");
   const [mileage, setMileage] = useState("");
   const [description, setDescription] = useState("");
+  const [location, setLocation] = useState("");
+  const [incidentAt, setIncidentAt] = useState("");
+  const [isMotorVehicleAccident, setIsMotorVehicleAccident] = useState(false);
   const [photos, setPhotos] = useState<File[]>([]);
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
 
   const isTrailer = fleet.find((v) => String(v.id) === vehicleId)?.assetType === "Trailer";
+  const isMajor = severity === "Major Issue";
 
   function resetForm() {
+    setSeverity("");
     setVehicleId("");
     setDriverName("");
     setMileage("");
     setDescription("");
+    setLocation("");
+    setIncidentAt("");
+    setIsMotorVehicleAccident(false);
     setPhotos([]);
     setError(null);
     setSuccess(false);
@@ -52,6 +100,10 @@ export function ReportIssueDialog({
     e.preventDefault();
     setError(null);
 
+    if (!severity) {
+      setError("Select Minor Issue or Major Issue.");
+      return;
+    }
     if (!vehicleId) {
       setError("Select a vehicle or trailer.");
       return;
@@ -71,12 +123,28 @@ export function ReportIssueDialog({
       setError("Describe the issue.");
       return;
     }
+    if (isMajor) {
+      if (!location.trim()) {
+        setError("Enter the location.");
+        return;
+      }
+      if (!incidentAt) {
+        setError("Enter the date and time.");
+        return;
+      }
+    }
 
     const formData = new FormData();
+    formData.set("severity", isMajor ? "Major" : "Minor");
     formData.set("vehicleId", vehicleId);
     formData.set("driverName", driverName);
     formData.set("mileage", mileage);
     formData.set("description", description);
+    if (isMajor) {
+      formData.set("location", location);
+      formData.set("incidentAt", new Date(incidentAt).toISOString());
+      formData.set("isMotorVehicleAccident", String(isMotorVehicleAccident));
+    }
     for (const photo of photos) {
       formData.append("photos", photo);
     }
@@ -107,6 +175,19 @@ export function ReportIssueDialog({
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-4">
+            <div className="space-y-1">
+              <label className="text-muted-foreground text-xs">Severity</label>
+              <IssueSeverityToggle
+                value={severity}
+                onChange={(value) => {
+                  setSeverity(value);
+                  if (value === "Major Issue" && !incidentAt) {
+                    setIncidentAt(nowForDateTimeLocalInput());
+                  }
+                }}
+              />
+            </div>
+
             <div className="space-y-1">
               <label className="text-muted-foreground text-xs">Vehicle / Trailer</label>
               <select
@@ -157,6 +238,38 @@ export function ReportIssueDialog({
                 className="border-input min-h-20 w-full rounded-md border bg-transparent px-3 py-2 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
               />
             </div>
+
+            {isMajor && (
+              <>
+                <div className="space-y-1">
+                  <label className="text-muted-foreground text-xs">Location</label>
+                  <Input
+                    value={location}
+                    onChange={(e) => setLocation(e.target.value)}
+                    placeholder="Where did this happen?"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-muted-foreground text-xs">Date and Time</label>
+                  <Input
+                    type="datetime-local"
+                    value={incidentAt}
+                    onChange={(e) => setIncidentAt(e.target.value)}
+                  />
+                </div>
+
+                <label className="flex items-center gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    className="size-4"
+                    checked={isMotorVehicleAccident}
+                    onChange={(e) => setIsMotorVehicleAccident(e.target.checked)}
+                  />
+                  Motor Vehicle Accident
+                </label>
+              </>
+            )}
 
             <PhotoAttachments
               photos={photos}

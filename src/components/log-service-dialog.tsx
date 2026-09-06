@@ -11,6 +11,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
+import { compressImage } from "@/lib/image-compression";
 import { selectClassName } from "@/components/vehicle-checklist-form";
 import { submitServiceLog } from "@/app/driverinterface/actions";
 import { fleetOptionLabel, type DriverFleetOption } from "@/components/driver-interface-menu";
@@ -56,6 +57,18 @@ function SinglePhotoField({
 }) {
   const cameraInputRef = useRef<HTMLInputElement>(null);
   const galleryInputRef = useRef<HTMLInputElement>(null);
+  const [isProcessing, setIsProcessing] = useState(false);
+
+  function handleFile(raw: File | null) {
+    if (!raw) {
+      onChange(null);
+      return;
+    }
+    setIsProcessing(true);
+    compressImage(raw)
+      .then(onChange)
+      .finally(() => setIsProcessing(false));
+  }
 
   return (
     <div className="space-y-1">
@@ -66,7 +79,7 @@ function SinglePhotoField({
         capture="environment"
         className="hidden"
         onChange={(e) => {
-          onChange(e.target.files?.[0] ?? null);
+          handleFile(e.target.files?.[0] ?? null);
           e.target.value = "";
         }}
       />
@@ -76,7 +89,7 @@ function SinglePhotoField({
         accept="image/*"
         className="hidden"
         onChange={(e) => {
-          onChange(e.target.files?.[0] ?? null);
+          handleFile(e.target.files?.[0] ?? null);
           e.target.value = "";
         }}
       />
@@ -86,14 +99,16 @@ function SinglePhotoField({
           variant="outline"
           size="sm"
           className="flex-1"
+          disabled={isProcessing}
           onClick={() => cameraInputRef.current?.click()}
         >
-          {label}
+          {isProcessing ? "Processing..." : label}
         </Button>
         <button
           type="button"
+          disabled={isProcessing}
           onClick={() => galleryInputRef.current?.click()}
-          className="text-muted-foreground shrink-0 text-xs underline-offset-4 hover:underline"
+          className="text-muted-foreground shrink-0 text-xs underline-offset-4 hover:underline disabled:opacity-50"
         >
           Gallery
         </button>

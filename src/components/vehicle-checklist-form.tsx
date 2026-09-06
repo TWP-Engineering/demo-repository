@@ -15,8 +15,9 @@ import {
 } from "@/lib/vehicle-checklist-items";
 import { TOOLKIT_CHECKLIST_SECTIONS, resolveToolkitItemLabel } from "@/lib/toolkit-checklist-items";
 import { COUNTRY_OPTIONS } from "@/lib/countries";
+import { compressImage, compressImages } from "@/lib/image-compression";
 import { formatDisplayDate } from "@/lib/utils";
-import { submitVehicleChecklist, submitToolkitChecklist } from "@/app/checklist/actions";
+import { submitVehicleAndToolkitChecklist } from "@/app/checklist/actions";
 
 export type VehicleOption = {
   id: number;
@@ -77,10 +78,16 @@ export function PhotoAttachments({
 }) {
   const cameraInputRef = useRef<HTMLInputElement>(null);
   const galleryInputRef = useRef<HTMLInputElement>(null);
+  const [isProcessing, setIsProcessing] = useState(false);
 
-  function handleFiles(fileList: FileList | null) {
+  async function handleFiles(fileList: FileList | null) {
     if (!fileList || fileList.length === 0) return;
-    onAdd(Array.from(fileList));
+    setIsProcessing(true);
+    try {
+      onAdd(await compressImages(Array.from(fileList)));
+    } finally {
+      setIsProcessing(false);
+    }
   }
 
   return (
@@ -113,14 +120,16 @@ export function PhotoAttachments({
         type="button"
         variant="outline"
         className="w-full"
+        disabled={isProcessing}
         onClick={() => cameraInputRef.current?.click()}
       >
-        Add Photos
+        {isProcessing ? "Processing..." : "Add Photos"}
       </Button>
       <button
         type="button"
+        disabled={isProcessing}
         onClick={() => galleryInputRef.current?.click()}
-        className="text-muted-foreground block w-full text-center text-xs underline-offset-4 hover:underline"
+        className="text-muted-foreground block w-full text-center text-xs underline-offset-4 hover:underline disabled:opacity-50"
       >
         Or choose from gallery
       </button>
@@ -210,9 +219,14 @@ export function ChecklistSection({
                     accept="image/*"
                     capture="environment"
                     className="block w-full text-xs"
-                    onChange={(e) =>
-                      onWindshieldPhotoChange(e.target.files?.[0] ?? null)
-                    }
+                    onChange={(e) => {
+                      const raw = e.target.files?.[0] ?? null;
+                      if (!raw) {
+                        onWindshieldPhotoChange(null);
+                        return;
+                      }
+                      compressImage(raw).then(onWindshieldPhotoChange);
+                    }}
                   />
                   {windshieldPhoto && (
                     <p className="text-muted-foreground mt-1 text-xs">
@@ -474,8 +488,7 @@ export function VehicleChecklistForm({
 
     startTransition(async () => {
       try {
-        await submitVehicleChecklist(vehicleFormData);
-        await submitToolkitChecklist(toolkitFormData);
+        await submitVehicleAndToolkitChecklist(vehicleFormData, toolkitFormData);
         onSubmitted?.();
         setSubmitted(true);
       } catch (err) {

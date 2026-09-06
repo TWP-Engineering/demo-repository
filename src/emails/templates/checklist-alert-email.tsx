@@ -7,42 +7,82 @@ export type ChecklistAlertFlaggedItem = {
   comment: string | null;
 };
 
+export type ChecklistAlertSection = {
+  sectionLabel: string;
+  flaggedItems: ChecklistAlertFlaggedItem[];
+  notesLabel: string;
+  notesText?: string | null;
+};
+
 export type ChecklistAlertEmailProps = {
-  registrationNumber: string;
-  checklistLabel: string;
+  title: string;
   driverName: string;
   checklistDate: string;
   tripName?: string | null;
   towingTrailerRegistration?: string | null;
-  flaggedItems: ChecklistAlertFlaggedItem[];
-  notesLabel: string;
-  notesText?: string | null;
+  sections: ChecklistAlertSection[];
   dashboardUrl: string;
 };
 
-function flaggedItemReason(item: ChecklistAlertFlaggedItem): string {
-  if (!item.checked) {
-    return item.comment ? `Not confirmed OK - ${item.comment}` : "Not confirmed OK";
-  }
-  return item.comment ?? "";
+const notOkStyle = {
+  color: "#dc2626",
+  fontWeight: 700,
+} as const;
+
+function FlaggedItemLine({ item }: { item: ChecklistAlertFlaggedItem }) {
+  const hasComment = Boolean(item.comment && item.comment.trim());
+  return (
+    <Text style={itemStyle}>
+      <strong>{item.label}</strong>
+      {!item.checked && (
+        <>
+          {" - "}
+          <span style={notOkStyle}>Not OK</span>
+        </>
+      )}
+      {hasComment && (
+        <>
+          {!item.checked ? " - " : ": "}
+          {item.comment}
+        </>
+      )}
+    </Text>
+  );
+}
+
+function ChecklistSectionBlock({ section }: { section: ChecklistAlertSection }) {
+  const hasNotes = Boolean(section.notesText && section.notesText.trim());
+
+  return (
+    <Section style={{ marginBottom: "16px" }}>
+      <Text style={{ ...paragraphStyle, fontWeight: 700, marginBottom: "8px" }}>
+        {section.sectionLabel}
+      </Text>
+      {section.flaggedItems.map((item, index) => (
+        <FlaggedItemLine key={index} item={item} />
+      ))}
+      {hasNotes && (
+        <Text style={itemStyle}>
+          <strong>{section.notesLabel}:</strong> {section.notesText}
+        </Text>
+      )}
+    </Section>
+  );
 }
 
 export function ChecklistAlertEmail({
-  registrationNumber,
-  checklistLabel,
+  title,
   driverName,
   checklistDate,
   tripName,
   towingTrailerRegistration,
-  flaggedItems,
-  notesLabel,
-  notesText,
+  sections,
   dashboardUrl,
 }: ChecklistAlertEmailProps) {
   return (
     <EmailLayout
-      previewText={`${checklistLabel} flagged for ${registrationNumber}`}
-      heading={`${checklistLabel} flagged - ${registrationNumber}`}
+      previewText={title}
+      heading={title}
       supportEmail="johan@thewildernessproject.org"
     >
       <Text style={paragraphStyle}>
@@ -63,28 +103,9 @@ export function ChecklistAlertEmail({
         ) : null}
       </Text>
 
-      {flaggedItems.length > 0 && (
-        <Section>
-          <Text style={{ ...paragraphStyle, fontWeight: 600, marginBottom: "8px" }}>
-            Items needing attention:
-          </Text>
-          {flaggedItems.map((item, index) => (
-            <Text key={index} style={itemStyle}>
-              - {item.label}
-              {flaggedItemReason(item) ? `: ${flaggedItemReason(item)}` : ""}
-            </Text>
-          ))}
-        </Section>
-      )}
-
-      {notesText && (
-        <Section>
-          <Text style={{ ...paragraphStyle, fontWeight: 600, marginBottom: "4px" }}>
-            {notesLabel}:
-          </Text>
-          <Text style={paragraphStyle}>{notesText}</Text>
-        </Section>
-      )}
+      {sections.map((section, index) => (
+        <ChecklistSectionBlock key={index} section={section} />
+      ))}
 
       <Section style={{ marginTop: "24px" }}>
         <Button href={dashboardUrl} style={buttonStyle}>

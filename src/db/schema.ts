@@ -17,6 +17,7 @@ export const serviceInvoiceTypeEnum = pgEnum('service_invoice_type', ['Service',
 export const rescueCoPlanEnum = pgEnum('rescue_co_plan', ['All Africa', 'Southern Africa', 'East Africa', 'Kenya']);
 export const rescueCoDurationEnum = pgEnum('rescue_co_duration', ['Annual', 'Short Term']);
 export const alertTriggerEnum = pgEnum('alert_trigger', ['Checklists', 'Issues', 'License Discs', 'Service Due']);
+export const issueSeverityEnum = pgEnum('issue_severity', ['Minor', 'Major']);
 export type AlertTrigger = (typeof alertTriggerEnum.enumValues)[number];
 
 // 1. Vehicles Table
@@ -152,6 +153,10 @@ export const vehicleChecklistItems = pgTable('vehicle_checklist_items', {
   comment: text('comment'),
   photoKey: text('photo_key'),
   photoName: text('photo_name'),
+  // Soft-resolve, matching vehicleIssues.resolvedAt - lets staff dismiss a
+  // "Not OK" checklist item from the Issues column without deleting the
+  // original submission record.
+  resolvedAt: timestamp('resolved_at'),
 });
 
 // 4b2. Vehicle Checklist Photos Table (general photos attached to a submission,
@@ -219,6 +224,11 @@ export const vehicleIssues = pgTable('vehicle_issues', {
   // Nullable - trailers have no mileage reading to record, matching tyreLogs.mileage.
   mileage: integer('mileage'),
   description: text('description').notNull(),
+  severity: issueSeverityEnum('severity').notNull().default('Minor'),
+  // The following three are only collected/shown for Major issues.
+  location: varchar('location', { length: 200 }),
+  incidentAt: timestamp('incident_at'),
+  isMotorVehicleAccident: boolean('is_motor_vehicle_accident').notNull().default(false),
   // Soft-resolve, not deleted - resolved issues are filtered out of the
   // Fleet Overview but the record is kept.
   resolvedAt: timestamp('resolved_at'),

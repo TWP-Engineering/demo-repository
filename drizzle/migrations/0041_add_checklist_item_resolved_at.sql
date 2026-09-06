@@ -1,0 +1,1 @@
+ALTER TABLE "vehicle_checklist_items" ADD COLUMN "resolved_at" timestamp;

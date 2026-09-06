@@ -7,6 +7,10 @@ export type IssueReportEmailProps = {
   mileage: number | null;
   description: string;
   reportedAt: string;
+  severity: "Minor" | "Major";
+  location: string | null;
+  incidentAt: string | null;
+  isMotorVehicleAccident: boolean;
   dashboardUrl: string;
 };
 
@@ -16,12 +20,18 @@ export function IssueReportEmail({
   mileage,
   description,
   reportedAt,
+  severity,
+  location,
+  incidentAt,
+  isMotorVehicleAccident,
   dashboardUrl,
 }: IssueReportEmailProps) {
+  const isMajor = severity === "Major";
+
   return (
     <EmailLayout
-      previewText={`Issue reported for ${registrationNumber}`}
-      heading={`Issue reported - ${registrationNumber}`}
+      previewText={`${isMajor ? "MAJOR ISSUE" : "Issue"} reported for ${registrationNumber}`}
+      heading={`${isMajor ? "MAJOR ISSUE" : "Issue"} reported - ${registrationNumber}`}
       supportEmail="johan@thewildernessproject.org"
     >
       <Text style={paragraphStyle}>
@@ -35,6 +45,16 @@ export function IssueReportEmail({
           </>
         ) : null}
       </Text>
+
+      {isMajor && (
+        <Text style={paragraphStyle}>
+          <strong>Location:</strong> {location}
+          <br />
+          <strong>Date and Time:</strong> {incidentAt}
+          <br />
+          <strong>Motor Vehicle Accident:</strong> {isMotorVehicleAccident ? "Yes" : "No"}
+        </Text>
+      )}
 
       <Section>
         <Text style={{ ...paragraphStyle, fontWeight: 600, marginBottom: "4px" }}>

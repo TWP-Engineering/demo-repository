@@ -16,7 +16,7 @@ import {
   vehicleIssuePhotos,
   alertRecipients,
 } from "@/db/schema";
-import { asc, desc, isNull } from "drizzle-orm";
+import { asc, desc } from "drizzle-orm";
 import type {
   ChecklistWithItems,
   ToolkitChecklistWithItems,
@@ -31,6 +31,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { daysUntil } from "@/components/fleet-badges";
+import { buildChecklistFlagsByVehicle } from "@/lib/checklist-flags";
 import { VehiclesTable } from "@/components/vehicles-table";
 import { TrailersTable } from "@/components/trailers-table";
 import { AddFleetAssetDialog } from "@/components/add-fleet-asset-dialog";
@@ -83,7 +84,6 @@ export default async function DashboardPage() {
     db
       .select()
       .from(vehicleIssues)
-      .where(isNull(vehicleIssues.resolvedAt))
       .orderBy(desc(vehicleIssues.reportedAt), desc(vehicleIssues.id)),
     db.select().from(vehicleIssuePhotos),
     db.select().from(alertRecipients),
@@ -193,11 +193,22 @@ export default async function DashboardPage() {
   // issueRows is already ordered newest-first, so each list's first entry is
   // the latest issue for that vehicle.
   const issuesByVehicle = new Map<number, VehicleIssueEntry[]>();
+  const resolvedIssuesByVehicle = new Map<number, VehicleIssueEntry[]>();
   for (const issue of issueRows) {
-    const list = issuesByVehicle.get(issue.vehicleId) ?? [];
+    const target = issue.resolvedAt == null ? issuesByVehicle : resolvedIssuesByVehicle;
+    const list = target.get(issue.vehicleId) ?? [];
     list.push({ ...issue, photos: issuePhotosByIssueId.get(issue.id) ?? [] });
-    issuesByVehicle.set(issue.vehicleId, list);
+    target.set(issue.vehicleId, list);
   }
+
+  const checklistFlagsByVehicle = buildChecklistFlagsByVehicle(
+    checklists,
+    checklistItemRows.filter((item) => item.resolvedAt == null)
+  );
+  const resolvedChecklistFlagsByVehicle = buildChecklistFlagsByVehicle(
+    checklists,
+    checklistItemRows.filter((item) => item.resolvedAt != null)
+  );
 
   const vehicleRegById = new Map(fleet.map((v) => [v.id, v.registrationNumber]));
 
@@ -312,6 +323,9 @@ export default async function DashboardPage() {
               tyreLogsByVehicle={tyreLogsByVehicle}
               photosByVehicle={photosByVehicle}
               issuesByVehicle={issuesByVehicle}
+              checklistFlagsByVehicle={checklistFlagsByVehicle}
+              resolvedIssuesByVehicle={resolvedIssuesByVehicle}
+              resolvedChecklistFlagsByVehicle={resolvedChecklistFlagsByVehicle}
             />
           </CardContent>
         </Card>
@@ -330,6 +344,9 @@ export default async function DashboardPage() {
               tyreLogsByVehicle={tyreLogsByVehicle}
               photosByVehicle={photosByVehicle}
               issuesByVehicle={issuesByVehicle}
+              resolvedIssuesByVehicle={resolvedIssuesByVehicle}
+              resolvedChecklistFlagsByVehicle={resolvedChecklistFlagsByVehicle}
+              checklistFlagsByVehicle={checklistFlagsByVehicle}
             />
           </CardContent>
         </Card>
