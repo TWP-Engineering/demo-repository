@@ -42,12 +42,12 @@ def dump_frontmatter(metadata: Frontmatter, body: str) -> str:
 
 
 def read_markdown(path: Path) -> tuple[Frontmatter, str]:
-    return parse_frontmatter(path.read_text())
+    return parse_frontmatter(path.read_text(encoding="utf-8"))
 
 
 def write_markdown(path: Path, metadata: Frontmatter, body: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(dump_frontmatter(metadata, body))
+    path.write_text(dump_frontmatter(metadata, body), encoding="utf-8")
 
 
 def slugify(text: str) -> str:

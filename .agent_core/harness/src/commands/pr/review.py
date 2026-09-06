@@ -122,7 +122,7 @@ def _write_context(pull_request: PullRequest) -> Path:
     temp_dir = PROJECT_PATHS.state_root / "tmp"
     temp_dir.mkdir(parents=True, exist_ok=True)
     path = temp_dir / f"pr_review_{pull_request.number}.md"
-    path.write_text(_review_context(pull_request))
+    path.write_text(_review_context(pull_request), encoding="utf-8")
     return path
 
 
@@ -178,7 +178,7 @@ def run(
 
     relative = path.relative_to(PROJECT_PATHS.project_root)
     typer.echo(f"Pull request review context written to: {relative}")
-    typer.echo(f"Line count: {len(path.read_text().splitlines())}")
+    typer.echo(f"Line count: {len(path.read_text(encoding='utf-8').splitlines())}")
     typer.echo("")
     typer.echo("You must read this file in full before reviewing the pull request.")
     typer.echo("You must report review findings to the user before proposing approval or merge.")
