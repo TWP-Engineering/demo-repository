@@ -25,3 +25,8 @@ description = "Remove retired default coding docs from installed project docs"
 id = "0005_daily_update_interval"
 applied_at = "2026-08-18T09:22:07Z"
 description = "Set harness auto-update interval to 1 day"
+
+[[applied]]
+id = "0006_agent_core_ds_store_gitignore"
+applied_at = "2026-10-06T08:47:23Z"
+description = "Ignore macOS Finder metadata throughout Agent Core state"

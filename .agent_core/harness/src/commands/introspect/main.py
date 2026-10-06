@@ -235,7 +235,7 @@ def _write_template(doc_path: Path, template: str, force: bool) -> None:
     if doc_path.exists() and not force:
         typer.confirm(f"{doc_path.relative_to(PROJECT_PATHS.project_root)} already exists. Overwrite?", abort=True)
     doc_path.parent.mkdir(parents=True, exist_ok=True)
-    doc_path.write_text(template.lstrip(), encoding="utf-8")
+    doc_path.write_text(template.lstrip())
 
 
 def _scaffold_and_instruct(doc_slug: str, template: str, agent_instructions: str, force: bool) -> None:
