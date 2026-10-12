@@ -52,7 +52,7 @@ const COLUMN_LABELS: Record<ColumnKey, string> = {
   driver: "Latest Driver",
   issues: "Issues",
   licenseDisc: "License Disc",
-  ibdfTip: "IBDF/TIP",
+  ibdfTip: "IBDF/TIP/Carnet",
   aaCarnet: "AA Carnet",
   insurance: "Insurance",
   policeClearance: "Police Clearance",

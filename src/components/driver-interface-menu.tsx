@@ -89,14 +89,12 @@ export function DriverInterfaceMenu({
 
   const documentsIconRef = useRef<HTMLSpanElement>(null);
   const checklistsIconRef = useRef<HTMLSpanElement>(null);
-  const ibdfIconRef = useRef<HTMLSpanElement>(null);
   const serviceIconRef = useRef<HTMLSpanElement>(null);
   const tyresIconRef = useRef<HTMLSpanElement>(null);
   const issueIconRef = useRef<HTMLSpanElement>(null);
 
   useAlignIconsToReference(documentsIconRef, [
     checklistsIconRef,
-    ibdfIconRef,
     serviceIconRef,
     tyresIconRef,
     issueIconRef,
@@ -127,10 +125,10 @@ export function DriverInterfaceMenu({
           fleet={fleet}
           trigger={
             <Button variant="outline" className={`${outlineLeavesClassName} w-[80%]`}>
-              <span ref={ibdfIconRef} className={tileIconSlotClassName}>
+              <span className={tileIconSlotClassName}>
                 <Stamp className="size-7" />
               </span>
-              Add IBDF/TIP
+              IBDF/TIP/Carnet
             </Button>
           }
         />

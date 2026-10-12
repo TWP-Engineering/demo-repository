@@ -65,7 +65,7 @@ const COLUMN_LABELS: Record<ColumnKey, string> = {
   tyreLog: "Tyres",
   driver: "Latest Driver",
   licenseDisc: "License Disc",
-  ibdfTip: "IBDF/TIP",
+  ibdfTip: "IBDF/TIP/Carnet",
   location: "Location",
   issues: "Issues",
 };

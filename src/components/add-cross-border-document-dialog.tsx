@@ -25,7 +25,7 @@ export function AddCrossBorderDocumentDialog({
 }) {
   const [open, setOpen] = useState(false);
   const [vehicleId, setVehicleId] = useState("");
-  const [documentType, setDocumentType] = useState<"IBDF" | "TIP" | "">("");
+  const [documentType, setDocumentType] = useState<"IBDF" | "TIP" | "Carnet" | "">("");
   const [expiryDate, setExpiryDate] = useState("");
   const [driverName, setDriverName] = useState("");
   const [file, setFile] = useState<File | null>(null);
@@ -57,7 +57,7 @@ export function AddCrossBorderDocumentDialog({
       return;
     }
     if (!documentType) {
-      setError("Select IBDF or TIP.");
+      setError("Select IBDF, TIP, or Carnet.");
       return;
     }
     if (!expiryDate) {
@@ -95,7 +95,7 @@ export function AddCrossBorderDocumentDialog({
       <DialogTrigger asChild>{trigger}</DialogTrigger>
       <DialogContent className="max-h-[85vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Add IBDF/TIP</DialogTitle>
+          <DialogTitle>IBDF/TIP/Carnet</DialogTitle>
         </DialogHeader>
         {success ? (
           <div className="space-y-3 py-4 text-center">
@@ -127,7 +127,7 @@ export function AddCrossBorderDocumentDialog({
             <div className="space-y-1">
               <label className="text-muted-foreground text-xs">Document Type</label>
               <div className="flex gap-2">
-                {(["IBDF", "TIP"] as const).map((option) => (
+                {(["IBDF", "TIP", "Carnet"] as const).map((option) => (
                   <button
                     key={option}
                     type="button"

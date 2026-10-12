@@ -278,8 +278,8 @@ export async function submitCrossBorderDocument(formData: FormData) {
   if (!Number.isInteger(vehicleId)) {
     throw new Error("Choose a vehicle.");
   }
-  if (documentTypeRaw !== "TIP" && documentTypeRaw !== "IBDF") {
-    throw new Error("Choose IBDF or TIP.");
+  if (documentTypeRaw !== "TIP" && documentTypeRaw !== "IBDF" && documentTypeRaw !== "Carnet") {
+    throw new Error("Choose IBDF, TIP, or Carnet.");
   }
   if (typeof expiryDate !== "string" || !expiryDate) {
     throw new Error("Enter the valid until date.");

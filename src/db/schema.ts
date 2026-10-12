@@ -11,6 +11,7 @@ export const documentTypeEnum = pgEnum('document_type', [
   'License Disc',
   'TIP',
   'IBDF',
+  'Carnet',
 ]);
 export const checklistTypeEnum = pgEnum('checklist_type', ['Pre-Expedition', 'Post-Expedition']);
 export const serviceInvoiceTypeEnum = pgEnum('service_invoice_type', ['Service', 'Repair']);

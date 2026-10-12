@@ -59,8 +59,9 @@ export function CrossBorderDocumentsDialog({
   const [open, setOpen] = useState(false);
   const tip = documents.find((d) => d.documentType === "TIP");
   const ibdf = documents.find((d) => d.documentType === "IBDF");
+  const carnet = documents.find((d) => d.documentType === "Carnet");
 
-  if (!tip && !ibdf) {
+  if (!tip && !ibdf && !carnet) {
     return <span className="text-muted-foreground">—</span>;
   }
 
@@ -78,15 +79,21 @@ export function CrossBorderDocumentsDialog({
               IBDF {formatMonthYear(ibdf.expiryDate)}
             </Badge>
           )}
+          {carnet && (
+            <Badge className={expiryBadgeClassName(carnet.expiryDate, IBDF_TIP_WARNING_THRESHOLD_DAYS)}>
+              Carnet {formatMonthYear(carnet.expiryDate)}
+            </Badge>
+          )}
         </button>
       </DialogTrigger>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>{registrationNumber} - IBDF/TIP</DialogTitle>
+          <DialogTitle>{registrationNumber} - IBDF/TIP/Carnet</DialogTitle>
         </DialogHeader>
         <div className="space-y-3">
           <DocumentDetail label="TIP" document={tip} />
           <DocumentDetail label="IBDF" document={ibdf} />
+          <DocumentDetail label="Carnet" document={carnet} />
         </div>
       </DialogContent>
     </Dialog>
