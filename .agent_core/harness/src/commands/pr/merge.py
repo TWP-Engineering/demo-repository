@@ -91,16 +91,9 @@ def _merge_promotion(repo: Repository, pull_request: PullRequest) -> None:
         commits = list(pull_request.get_commits())
         if commits:
             head_commit = commits[-1]
-            try:
-                combined_status = head_commit.get_combined_status()
-                check_runs = list(head_commit.get_check_runs())
-            except GithubException:
-                combined_status = None
-                check_runs = []
-                typer.echo(
-                    "Commit status/check-run access unavailable for this token; skipping that check.",
-                )
-            if combined_status is not None and combined_status.total_count and combined_status.state != "success":
+            combined_status = head_commit.get_combined_status()
+            check_runs = list(head_commit.get_check_runs())
+            if combined_status.total_count and combined_status.state != "success":
                 typer.echo(
                     f"Pull request #{pull_request.number} has non-successful commit statuses: {combined_status.state}.",
                     err=True,
