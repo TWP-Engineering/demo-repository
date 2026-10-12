@@ -45,19 +45,19 @@ def _render_mappings(mappings: dict[str, UserMapping]) -> str:
 
 def ensure_user_mappings_file() -> bool:
     if not PROJECT_PATHS.user_mappings_file.exists():
-        PROJECT_PATHS.user_mappings_file.write_text("# GitHub username to git user mappings\n")
+        PROJECT_PATHS.user_mappings_file.write_text("# GitHub username to git user mappings\n", encoding="utf-8")
         return True
 
-    existing_content = PROJECT_PATHS.user_mappings_file.read_text()
+    existing_content = PROJECT_PATHS.user_mappings_file.read_text(encoding="utf-8")
     with open(PROJECT_PATHS.user_mappings_file, "rb") as f:
         raw = tomllib.load(f)
     if not raw and not existing_content.strip():
-        PROJECT_PATHS.user_mappings_file.write_text("# GitHub username to git user mappings\n")
+        PROJECT_PATHS.user_mappings_file.write_text("# GitHub username to git user mappings\n", encoding="utf-8")
         return True
     if not any(isinstance(value, str) for value in raw.values()):
         return False
 
-    PROJECT_PATHS.user_mappings_file.write_text(_render_mappings(_coerce_mappings(raw)))
+    PROJECT_PATHS.user_mappings_file.write_text(_render_mappings(_coerce_mappings(raw)), encoding="utf-8")
     return True
 
 
@@ -118,7 +118,7 @@ def ensure_current_user_mapping(username: str) -> bool:
         return False
 
     mappings[username] = UserMapping(name=_git_user_name(), email=_git_user_email())
-    PROJECT_PATHS.user_mappings_file.write_text(_render_mappings(mappings))
+    PROJECT_PATHS.user_mappings_file.write_text(_render_mappings(mappings), encoding="utf-8")
     return True
 
 
