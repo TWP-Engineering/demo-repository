@@ -13,6 +13,6 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    "/((?!$|checklist|driverinterface|reset-password|api/auth|api/cron|api/public-documents|twp-safari-checklist\\.pdf|_next/static|_next/image|favicon.ico|.*\\.(?:png|jpg|jpeg|gif|svg|webp|ico)$).*)",
+    "/((?!$|checklist|driverinterface|reset-password|api/auth|api/cron|api/public-documents|twp-safari-checklist\\.pdf|manifest.webmanifest|_next/static|_next/image|favicon.ico|.*\\.(?:png|jpg|jpeg|gif|svg|webp|ico)$).*)",
   ],
 };

@@ -16,6 +16,11 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "TWP Dashboard",
   description: "The Wilderness Project Logistics Dashboard",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "default",
+    title: "TWP Land Support",
+  },
 };
 
 export default function RootLayout({
