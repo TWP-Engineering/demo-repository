@@ -77,7 +77,7 @@ def write_manifest(records: dict[str, OptionalDocRecord]) -> None:
                 f"source_sha256 = {json.dumps(record.source_sha256)}",
             ]
         )
-    path.write_text("\n".join(lines) + "\n")
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
 def records_by_slug(manifest: OptionalDocsManifest) -> dict[str, OptionalDocRecord]:
