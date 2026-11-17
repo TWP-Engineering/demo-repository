@@ -10,7 +10,7 @@ import { formatDisplayDate } from "@/lib/utils";
 import { ServiceDueAlertEmail } from "@/emails/templates/service-due-alert-email";
 import { LicenseDiscAlertEmail } from "@/emails/templates/license-disc-alert-email";
 
-const SERVICE_DUE_THRESHOLD_KM = 1500;
+const SERVICE_DUE_THRESHOLD_KM = 2500;
 const LICENSE_DISC_THRESHOLD_DAYS = 30;
 
 function daysUntil(dateStr: string): number {

@@ -2,7 +2,9 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { ReportIssueDialog } from "@/components/report-issue-dialog";
 import {
   Dialog,
   DialogTrigger,
@@ -255,6 +257,8 @@ function ResolvedIssuesDialog({
 export function IssueHistoryDialog({
   vehicleId,
   registrationNumber,
+  callsign,
+  assetType,
   issues,
   checklistFlags = [],
   resolvedIssues = [],
@@ -262,6 +266,8 @@ export function IssueHistoryDialog({
 }: {
   vehicleId: number;
   registrationNumber: string;
+  callsign: string | null;
+  assetType: "Vehicle" | "Trailer";
   issues: VehicleIssueEntry[];
   checklistFlags?: ChecklistFlagEntry[];
   resolvedIssues?: VehicleIssueEntry[];
@@ -367,6 +373,15 @@ export function IssueHistoryDialog({
             ))
           )}
         </div>
+        <ReportIssueDialog
+          vehicle={{ id: vehicleId, registrationNumber, callsign, assetType }}
+          trigger={
+            <Button type="button" variant="outline" size="sm" className="w-full border-red-500">
+              <AlertTriangle />
+              Report Issue
+            </Button>
+          }
+        />
         <ResolvedIssuesDialog
           vehicleId={vehicleId}
           registrationNumber={registrationNumber}

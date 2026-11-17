@@ -19,6 +19,7 @@ import {
   type ToolkitChecklistWithItems,
 } from "@/components/checklist-history-dialog";
 import { IssueHistoryDialog, type VehicleIssueEntry } from "@/components/issue-history-dialog";
+import { LocationDialog } from "@/components/location-dialog";
 import type { ChecklistFlagEntry } from "@/lib/checklist-flags";
 import { CrossBorderDocumentsDialog } from "@/components/cross-border-documents-dialog";
 import { TableBottomScrollbar } from "@/components/table-bottom-scrollbar";
@@ -76,6 +77,11 @@ const RIGHT_ALIGNED_COLUMNS = new Set<ColumnKey>(["mileage"]);
 // keep the column definition and data wiring intact for when it resumes.
 const HIDDEN_COLUMNS = new Set<ColumnKey>(["tyres"]);
 
+// Frozen to the left edge while the table scrolls horizontally, so it is
+// always rendered first regardless of the saved column order.
+const FROZEN_COLUMN: ColumnKey = "registration";
+const frozenColumnClassName = "sticky left-0 z-20 border-r bg-background";
+
 const DEFAULT_COLUMN_ORDER = Object.keys(COLUMN_LABELS) as ColumnKey[];
 
 const COLUMN_ORDER_STORAGE_KEY = "vehicles-table-column-order";
@@ -98,7 +104,7 @@ function renderCell(
 ) {
   switch (key) {
     case "callsign":
-      return vehicle.callsign ?? "—";
+      return vehicle.callsign ?? "â€”";
     case "registration":
       return (
         <VehicleDetailsDialog
@@ -156,7 +162,7 @@ function renderCell(
         />
       );
     case "driver":
-      return vehicle.landSupportName ?? "—";
+      return vehicle.landSupportName ?? "â€”";
     case "licenseDisc":
       return <DateExpiryBadge expiry={vehicle.licenseDiscExpiry} />;
     case "ibdfTip":
@@ -167,12 +173,20 @@ function renderCell(
         />
       );
     case "location":
-      return vehicle.currentLocation ?? "—";
+      return (
+        <LocationDialog
+          vehicleId={vehicle.id}
+          registrationNumber={vehicle.registrationNumber}
+          location={vehicle.currentLocation}
+        />
+      );
     case "issues":
       return (
         <IssueHistoryDialog
           vehicleId={vehicle.id}
           registrationNumber={vehicle.registrationNumber}
+          callsign={vehicle.callsign}
+          assetType={vehicle.assetType}
           issues={issuesByVehicle.get(vehicle.id) ?? []}
           checklistFlags={checklistFlagsByVehicle.get(vehicle.id) ?? []}
           resolvedIssues={resolvedIssuesByVehicle.get(vehicle.id) ?? []}
@@ -201,10 +215,10 @@ function VehicleDetailsDialog({
   photos: VehiclePhoto[];
 }) {
   const tooltip = [
-    `Engine: ${vehicle.engine ?? "—"}`,
-    `Color: ${vehicle.color ?? "—"}`,
-    `Insurance: ${vehicle.insuranceProvider ?? "—"}${vehicle.insuranceDetails ? ` (${vehicle.insuranceDetails})` : ""}`,
-    `Master Key: ${vehicle.masterKeyTag ?? "—"}`,
+    `Engine: ${vehicle.engine ?? "â€”"}`,
+    `Color: ${vehicle.color ?? "â€”"}`,
+    `Insurance: ${vehicle.insuranceProvider ?? "â€”"}${vehicle.insuranceDetails ? ` (${vehicle.insuranceDetails})` : ""}`,
+    `Master Key: ${vehicle.masterKeyTag ?? "â€”"}`,
     `Long Range Fuel Tank: ${vehicle.longRangeFuelTank ? "Yes" : "No"}`,
   ].join("\n");
 
@@ -259,7 +273,8 @@ export function VehiclesTable({
     COLUMN_ORDER_STORAGE_KEY,
     DEFAULT_COLUMN_ORDER
   );
-  const order = fullOrder.filter((columnKey) => !HIDDEN_COLUMNS.has(columnKey));
+  const visibleOrder = fullOrder.filter((columnKey) => !HIDDEN_COLUMNS.has(columnKey));
+  const order = [FROZEN_COLUMN, ...visibleOrder.filter((columnKey) => columnKey !== FROZEN_COLUMN)];
   const [draggingKey, setDraggingKey] = useState<ColumnKey | null>(null);
   const wrapperRef = useRef<HTMLDivElement>(null);
 
@@ -284,6 +299,7 @@ export function VehiclesTable({
                 onDragStateChange={setDraggingKey}
                 onReorder={moveColumn}
                 alignRight={RIGHT_ALIGNED_COLUMNS.has(columnKey)}
+                className={columnKey === FROZEN_COLUMN ? frozenColumnClassName : undefined}
               >
                 {columnKey === "tyres" ? (
                   <div className="flex divide-x">
@@ -351,6 +367,7 @@ export function VehiclesTable({
                 <TableCell
                   key={columnKey}
                   className={cn(
+                    columnKey === FROZEN_COLUMN && frozenColumnClassName,
                     columnKey === "callsign" && "font-medium",
                     RIGHT_ALIGNED_COLUMNS.has(columnKey) && "text-right"
                   )}

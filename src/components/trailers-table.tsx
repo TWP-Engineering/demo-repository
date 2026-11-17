@@ -11,6 +11,7 @@ import { VehicleDocumentsDialog } from "@/components/vehicle-documents-dialog";
 import { VehiclePhotosDialog } from "@/components/vehicle-photos-dialog";
 import { TyreLogSummaryDialog, type TyreLogEntry } from "@/components/tyre-log-summary-dialog";
 import { IssueHistoryDialog, type VehicleIssueEntry } from "@/components/issue-history-dialog";
+import { LocationDialog } from "@/components/location-dialog";
 import type { ChecklistFlagEntry } from "@/lib/checklist-flags";
 import { CrossBorderDocumentsDialog } from "@/components/cross-border-documents-dialog";
 import { ExpiryBadge, BoolBadge, DateExpiryBadge } from "@/components/fleet-badges";
@@ -93,7 +94,7 @@ function renderCell(
         />
       );
     case "purpose":
-      return trailer.equipment ?? "—";
+      return trailer.equipment ?? "â€”";
     case "documents":
       return (
         <VehicleDocumentsDialog
@@ -112,14 +113,22 @@ function renderCell(
         />
       );
     case "location":
-      return trailer.currentLocation ?? "—";
+      return (
+        <LocationDialog
+          vehicleId={trailer.id}
+          registrationNumber={trailer.registrationNumber}
+          location={trailer.currentLocation}
+        />
+      );
     case "driver":
-      return trailer.landSupportName ?? "—";
+      return trailer.landSupportName ?? "â€”";
     case "issues":
       return (
         <IssueHistoryDialog
           vehicleId={trailer.id}
           registrationNumber={trailer.registrationNumber}
+          callsign={trailer.callsign}
+          assetType={trailer.assetType}
           issues={issuesByVehicle.get(trailer.id) ?? []}
           checklistFlags={checklistFlagsByVehicle.get(trailer.id) ?? []}
           resolvedIssues={resolvedIssuesByVehicle.get(trailer.id) ?? []}
@@ -138,7 +147,7 @@ function renderCell(
     case "aaCarnet":
       return <ExpiryBadge expiry={trailer.aaCarnetExpiry} />;
     case "insurance":
-      return trailer.insuranceDetails ?? "—";
+      return trailer.insuranceDetails ?? "â€”";
     case "policeClearance":
       return <BoolBadge value={trailer.policeClearance ?? false} />;
   }
