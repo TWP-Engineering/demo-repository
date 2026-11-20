@@ -332,6 +332,10 @@ export const teamMembers = pgTable('team_members', {
   // last day of the due month).
   wildmedixRefresherDueDate: date('wildmedix_refresher_due_date'),
 
+  // Performance review cadence override, in months. Null means "use the
+  // default" (see REVIEW_CADENCE_MONTHS_DEFAULT in review-status.ts).
+  reviewCadenceMonths: integer('review_cadence_months'),
+
   createdAt: timestamp('created_at').defaultNow().notNull(),
   updatedAt: timestamp('updated_at').defaultNow().notNull(),
 });

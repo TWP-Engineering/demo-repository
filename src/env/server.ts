@@ -45,9 +45,17 @@ const serverEnvSchema = z
     // alert_recipients table via getAlertRecipients().
     FLEET_ALERT_EMAILS: z.string().optional(),
 
-    // Shared secret required to call /api/cron/fleet-alerts. Optional, but
-    // when unset that route always rejects rather than running unauthenticated.
+    // Shared secret required to call /api/cron/fleet-alerts and
+    // /api/cron/expedition-sync. Optional, but when unset those routes always
+    // reject rather than running unauthenticated.
     CRON_SECRET: z.string().optional(),
+
+    // Read-only Google Cloud service account, shared as a Viewer on the
+    // Expeditions Plan sheet. Only required to run the expedition sync.
+    GOOGLE_SERVICE_ACCOUNT_EMAIL: z.email().optional(),
+    GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY: z.string().optional(),
+    EXPEDITIONS_SHEET_ID: z.string().optional(),
+    EXPEDITIONS_SHEET_TAB_NAME: z.string().default("2026 Expeditions Plan"),
   })
   .superRefine((env, ctx) => {
     if (env.NEXT_PUBLIC_APP_ENV === "dev") {

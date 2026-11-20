@@ -31,7 +31,7 @@ export default async function ProtectedLayout({
 
   return (
     <div className="flex min-h-screen">
-      <AppSidebar />
+      <AppSidebar isAdmin={isAdmin} />
       <div className="flex min-w-0 flex-1 flex-col">
         <div className="flex items-center justify-end gap-3 border-b px-6 py-3 md:px-10">
           <span className="text-muted-foreground text-sm">

@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Truck, Users, Compass, Package } from "lucide-react";
+import { Truck, Users, Compass, Package, ClipboardCheck } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const NAV_ITEMS = [
@@ -13,8 +13,13 @@ const NAV_ITEMS = [
   { href: "/equipment", label: "Equipment Overview", icon: Package },
 ] as const;
 
-export function AppSidebar() {
+// Visible only to admins - performance review data is more sensitive than
+// what the other nav items show.
+const ADMIN_NAV_ITEMS = [{ href: "/reviews", label: "Performance Reviews", icon: ClipboardCheck }] as const;
+
+export function AppSidebar({ isAdmin = false }: { isAdmin?: boolean }) {
   const pathname = usePathname();
+  const navItems = isAdmin ? [...NAV_ITEMS, ...ADMIN_NAV_ITEMS] : NAV_ITEMS;
 
   return (
     <nav className="bg-card flex w-16 shrink-0 flex-col items-center gap-1 border-r py-4">
@@ -27,7 +32,7 @@ export function AppSidebar() {
           className="size-8"
         />
       </div>
-      {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
+      {navItems.map(({ href, label, icon: Icon }) => {
         const isActive = pathname === href || pathname?.startsWith(`${href}/`);
         return (
           <Link

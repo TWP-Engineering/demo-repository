@@ -15,7 +15,7 @@ import { RescueCoDialog } from "@/components/rescue-co-dialog";
 import { DivvyCardDialog } from "@/components/divvy-card-dialog";
 import { DepartmentBadge } from "@/components/department-badge";
 import { RoleBadges } from "@/components/role-badges";
-import { formatWorkContractRenewal } from "@/lib/team-contracts";
+import { workContractRenewalDate } from "@/lib/team-contracts";
 import { expiryBadgeClassName, expiryBadgeLabel } from "@/lib/expiry-status";
 import { displayShortName } from "@/lib/team-names";
 import {
@@ -80,6 +80,9 @@ const BLANK_COLUMNS = new Set<ColumnKey>(["tic", "swift", "tdcMedicals"]);
 
 const RESCUE_CO_WARNING_THRESHOLD_DAYS = 14;
 const DIVVY_CARD_WARNING_THRESHOLD_DAYS = 60;
+// Matches the CFO's manual contract renewal scan, which flags renewals due
+// within 60 days.
+const WORK_CONTRACT_WARNING_THRESHOLD_DAYS = 60;
 
 const DEFAULT_COLUMN_ORDER = Object.keys(COLUMN_LABELS) as ColumnKey[];
 
@@ -124,16 +127,30 @@ function renderCell(key: ColumnKey, member: TeamMember) {
     case "personalInfo":
       return <PersonalInfoDialog member={member} displayName={displayName} />;
     case "workContract": {
-      const renewal = formatWorkContractRenewal(member.workContractSignedDate);
+      const renewal = workContractRenewalDate(member.workContractSignedDate);
       return (
         <WorkContractDialog
           memberId={member.id}
           displayName={displayName}
           fileName={member.workContractFileName}
           trigger={
-            <button type="button" className="text-left hover:underline underline-offset-4">
-              {renewal ?? <span className="text-muted-foreground">Not added yet</span>}
-            </button>
+            renewal ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className={cn(
+                  expiryBadgeClassName(renewal, WORK_CONTRACT_WARNING_THRESHOLD_DAYS),
+                  "border-transparent hover:opacity-90"
+                )}
+              >
+                {expiryBadgeLabel(renewal)}
+              </Button>
+            ) : (
+              <button type="button" className="text-left text-muted-foreground hover:underline underline-offset-4">
+                Not added yet
+              </button>
+            )
           }
         />
       );
