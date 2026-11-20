@@ -20,8 +20,9 @@ import {
   vehicleIssues,
 } from "@/db/schema";
 import { s3, S3_BUCKET } from "@/lib/s3";
-import { recordMileageAndRefreshVehicle } from "@/lib/mileage";
+import { recordMileageAndRefreshVehicle, removeChecklistMileageAndRefreshVehicle } from "@/lib/mileage";
 import { checkAndSendServiceDueAlert } from "@/lib/fleet-alerts";
+import { refreshLatestDriverAndLocation } from "@/lib/latest-driver-location";
 import { TYRE_LOCATION_OPTIONS } from "@/lib/tyres";
 
 function slugify(value: string): string {
@@ -128,6 +129,27 @@ export async function restoreFleetAsset(vehicleId: number) {
 
   revalidatePath("/dashboard");
   revalidatePath("/checklist");
+}
+
+export async function updateVehicleLocation(vehicleId: number, location: string) {
+  const session = await auth.api.getSession({ headers: await headers() });
+  if (!session) {
+    throw new Error("Not authenticated.");
+  }
+  if (!Number.isInteger(vehicleId)) {
+    throw new Error("Invalid vehicle.");
+  }
+  const trimmed = location.trim();
+  if (!trimmed) {
+    throw new Error("Enter a location.");
+  }
+
+  await db
+    .update(vehicles)
+    .set({ currentLocation: trimmed, updatedAt: new Date() })
+    .where(eq(vehicles.id, vehicleId));
+
+  revalidatePath("/dashboard");
 }
 
 export async function uploadVehicleDocument(formData: FormData) {
@@ -434,7 +456,35 @@ export async function deleteChecklists(
       .innerJoin(vehicleChecklists, eq(vehicleChecklistItems.checklistId, vehicleChecklists.id))
       .where(scope);
 
-    await db.delete(vehicleChecklists).where(scope);
+    await db.transaction(async (tx) => {
+      const deleted = await tx
+        .delete(vehicleChecklists)
+        .where(scope)
+        .returning({
+          vehicleId: vehicleChecklists.vehicleId,
+          mileage: vehicleChecklists.mileage,
+          checklistDate: vehicleChecklists.checklistDate,
+          trailerId: vehicleChecklists.trailerId,
+          currentLocation: vehicleChecklists.currentLocation,
+        });
+
+      // Vehicle/trailer id -> locations the deleted checklists set on it.
+      const affected = new Map<number, string[]>();
+      for (const checklist of deleted) {
+        await removeChecklistMileageAndRefreshVehicle(tx, checklist);
+
+        for (const id of [checklist.vehicleId, checklist.trailerId]) {
+          if (id === null) continue;
+          const locations = affected.get(id) ?? [];
+          if (checklist.currentLocation !== null) locations.push(checklist.currentLocation);
+          affected.set(id, locations);
+        }
+      }
+
+      for (const [id, deletedLocations] of affected) {
+        await refreshLatestDriverAndLocation(tx, id, { deletedLocations });
+      }
+    });
 
     await Promise.all(
       photoItems

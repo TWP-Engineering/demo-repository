@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -53,16 +54,23 @@ function IssueSeverityToggle({
   );
 }
 
+// Pass `fleet` to let the user pick a vehicle (driver interface), or `vehicle`
+// to report against one fixed vehicle (Fleet Overview's Issues dialog).
 export function ReportIssueDialog({
   fleet,
+  vehicle,
   trigger,
-}: {
-  fleet: DriverFleetOption[];
+}: (
+  | { fleet: DriverFleetOption[]; vehicle?: never }
+  | { vehicle: DriverFleetOption; fleet?: never }
+) & {
   trigger: React.ReactNode;
 }) {
+  const router = useRouter();
+  const fixedVehicleId = vehicle ? String(vehicle.id) : "";
   const [open, setOpen] = useState(false);
   const [severity, setSeverity] = useState<(typeof ISSUE_SEVERITY_OPTIONS)[number] | "">("");
-  const [vehicleId, setVehicleId] = useState("");
+  const [vehicleId, setVehicleId] = useState(fixedVehicleId);
   const [driverName, setDriverName] = useState("");
   const [mileage, setMileage] = useState("");
   const [description, setDescription] = useState("");
@@ -74,12 +82,13 @@ export function ReportIssueDialog({
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
 
-  const isTrailer = fleet.find((v) => String(v.id) === vehicleId)?.assetType === "Trailer";
+  const selectedVehicle = vehicle ?? fleet?.find((v) => String(v.id) === vehicleId);
+  const isTrailer = selectedVehicle?.assetType === "Trailer";
   const isMajor = severity === "Major Issue";
 
   function resetForm() {
     setSeverity("");
-    setVehicleId("");
+    setVehicleId(fixedVehicleId);
     setDriverName("");
     setMileage("");
     setDescription("");
@@ -153,6 +162,7 @@ export function ReportIssueDialog({
       try {
         await submitVehicleIssue(formData);
         setSuccess(true);
+        router.refresh();
       } catch (err) {
         setError(err instanceof Error ? err.message : "Something went wrong.");
       }
@@ -164,7 +174,9 @@ export function ReportIssueDialog({
       <DialogTrigger asChild>{trigger}</DialogTrigger>
       <DialogContent className="max-h-[85vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Report Issue</DialogTitle>
+          <DialogTitle>
+            {vehicle ? `Report Issue - ${fleetOptionLabel(vehicle)}` : "Report Issue"}
+          </DialogTitle>
         </DialogHeader>
         {success ? (
           <div className="space-y-3 py-4 text-center">
@@ -188,23 +200,25 @@ export function ReportIssueDialog({
               />
             </div>
 
-            <div className="space-y-1">
-              <label className="text-muted-foreground text-xs">Vehicle / Trailer</label>
-              <select
-                value={vehicleId}
-                onChange={(e) => setVehicleId(e.target.value)}
-                className={selectClassName}
-              >
-                <option value="" disabled>
-                  Select a vehicle or trailer
-                </option>
-                {fleet.map((v) => (
-                  <option key={v.id} value={v.id}>
-                    {fleetOptionLabel(v)}
+            {fleet && (
+              <div className="space-y-1">
+                <label className="text-muted-foreground text-xs">Vehicle / Trailer</label>
+                <select
+                  value={vehicleId}
+                  onChange={(e) => setVehicleId(e.target.value)}
+                  className={selectClassName}
+                >
+                  <option value="" disabled>
+                    Select a vehicle or trailer
                   </option>
-                ))}
-              </select>
-            </div>
+                  {fleet.map((v) => (
+                    <option key={v.id} value={v.id}>
+                      {fleetOptionLabel(v)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
 
             <div className="space-y-1">
               <label className="text-muted-foreground text-xs">Driver Name</label>
