@@ -72,23 +72,17 @@ def _review_context(pull_request: PullRequest) -> str:
             message = commit.commit.message.splitlines()[0]
             lines.append(f"- `{commit.sha[:12]}` {message}")
         head_commit = commits[-1]
-        try:
-            combined_status = head_commit.get_combined_status()
-            lines.append(f"- Combined commit status: {combined_status.state}")
-        except GithubException:
-            lines.append("- Combined commit status: unavailable (token lacks access to this endpoint).")
-        try:
-            check_runs = list(head_commit.get_check_runs())
-            if check_runs:
-                for check_run in check_runs:
-                    lines.append(
-                        f"- Check `{check_run.name}`: {check_run.status}"
-                        + (f" / {check_run.conclusion}" if check_run.conclusion else "")
-                    )
-            else:
-                lines.append("- No check runs were reported.")
-        except GithubException:
-            lines.append("- Check runs: unavailable (token lacks access to this endpoint).")
+        combined_status = head_commit.get_combined_status()
+        lines.append(f"- Combined commit status: {combined_status.state}")
+        check_runs = list(head_commit.get_check_runs())
+        if check_runs:
+            for check_run in check_runs:
+                lines.append(
+                    f"- Check `{check_run.name}`: {check_run.status}"
+                    + (f" / {check_run.conclusion}" if check_run.conclusion else "")
+                )
+        else:
+            lines.append("- No check runs were reported.")
     else:
         lines.append("_No commits were reported._")
 
@@ -122,7 +116,7 @@ def _write_context(pull_request: PullRequest) -> Path:
     temp_dir = PROJECT_PATHS.state_root / "tmp"
     temp_dir.mkdir(parents=True, exist_ok=True)
     path = temp_dir / f"pr_review_{pull_request.number}.md"
-    path.write_text(_review_context(pull_request), encoding="utf-8")
+    path.write_text(_review_context(pull_request))
     return path
 
 
@@ -178,7 +172,7 @@ def run(
 
     relative = path.relative_to(PROJECT_PATHS.project_root)
     typer.echo(f"Pull request review context written to: {relative}")
-    typer.echo(f"Line count: {len(path.read_text(encoding='utf-8').splitlines())}")
+    typer.echo(f"Line count: {len(path.read_text().splitlines())}")
     typer.echo("")
     typer.echo("You must read this file in full before reviewing the pull request.")
     typer.echo("You must report review findings to the user before proposing approval or merge.")

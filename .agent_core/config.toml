@@ -30,7 +30,7 @@ symlink_paths = [".claude"]
 [harness]
 update_interval_days = 1
 
-last_updated_at = "2026-11-16T09:53:13Z"
+last_updated_at = "2026-11-24T09:30:21Z"
 [branches]
 dev = "dev"
 main = "main"
