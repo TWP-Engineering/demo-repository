@@ -3,12 +3,12 @@
 import { useRef, useState } from "react";
 import { GripVertical, Wrench, ClipboardList, Folder, Gauge, AlertTriangle } from "lucide-react";
 import type { InferSelectModel } from "drizzle-orm";
-import type { vehicles, vehicleDocuments, serviceLogs, vehiclePhotos } from "@/db/schema";
+import type { vehicles, vehicleDocuments, serviceLogs } from "@/db/schema";
 import { cn } from "@/lib/utils";
 import { useColumnOrder } from "@/hooks/use-column-order";
 import { SortableColumnHead } from "@/components/sortable-column-head";
 import { VehicleDocumentsDialog } from "@/components/vehicle-documents-dialog";
-import { VehiclePhotosDialog } from "@/components/vehicle-photos-dialog";
+import { TripHistoryDialog } from "@/components/trip-history-dialog";
 import { ServiceHistoryDialog } from "@/components/service-history-dialog";
 import { TyresDialog } from "@/components/tyres-dialog";
 import { TyreLogSummaryDialog, type TyreLogEntry } from "@/components/tyre-log-summary-dialog";
@@ -36,7 +36,6 @@ import { ServiceStatusBadge, DateExpiryBadge } from "@/components/fleet-badges";
 type Vehicle = InferSelectModel<typeof vehicles>;
 type VehicleDocument = InferSelectModel<typeof vehicleDocuments>;
 type ServiceLog = InferSelectModel<typeof serviceLogs>;
-type VehiclePhoto = InferSelectModel<typeof vehiclePhotos>;
 
 type ColumnKey =
   | "callsign"
@@ -96,7 +95,6 @@ function renderCell(
   toolkitChecklistsByVehicle: Map<number, ToolkitChecklistWithItems[]>,
   vehicleRegById: Map<number, string>,
   tyreLogsByVehicle: Map<number, TyreLogEntry[]>,
-  photosByVehicle: Map<number, VehiclePhoto[]>,
   issuesByVehicle: Map<number, VehicleIssueEntry[]>,
   checklistFlagsByVehicle: Map<number, ChecklistFlagEntry[]>,
   resolvedIssuesByVehicle: Map<number, VehicleIssueEntry[]>,
@@ -109,7 +107,7 @@ function renderCell(
       return (
         <VehicleDetailsDialog
           vehicle={vehicle}
-          photos={photosByVehicle.get(vehicle.id) ?? []}
+          checklists={checklistsByVehicle.get(vehicle.id) ?? []}
         />
       );
     case "documents":
@@ -214,12 +212,13 @@ function renderCell(
   }
 }
 
+// Registration cell: hover for the vehicle's details, click for its trip history.
 function VehicleDetailsDialog({
   vehicle,
-  photos,
+  checklists,
 }: {
   vehicle: Vehicle;
-  photos: VehiclePhoto[];
+  checklists: ChecklistWithItems[];
 }) {
   const tooltip = [
     `Engine: ${vehicle.engine ?? "—"}`,
@@ -230,10 +229,9 @@ function VehicleDetailsDialog({
   ].join("\n");
 
   return (
-    <VehiclePhotosDialog
-      vehicleId={vehicle.id}
+    <TripHistoryDialog
       registrationNumber={vehicle.registrationNumber}
-      photos={photos}
+      checklists={checklists}
       trigger={
         <button
           type="button"
@@ -256,7 +254,6 @@ export function VehiclesTable({
   toolkitChecklistsByVehicle,
   vehicleRegById,
   tyreLogsByVehicle,
-  photosByVehicle,
   issuesByVehicle,
   checklistFlagsByVehicle,
   resolvedIssuesByVehicle,
@@ -270,7 +267,6 @@ export function VehiclesTable({
   toolkitChecklistsByVehicle: Map<number, ToolkitChecklistWithItems[]>;
   vehicleRegById: Map<number, string>;
   tyreLogsByVehicle: Map<number, TyreLogEntry[]>;
-  photosByVehicle: Map<number, VehiclePhoto[]>;
   issuesByVehicle: Map<number, VehicleIssueEntry[]>;
   checklistFlagsByVehicle: Map<number, ChecklistFlagEntry[]>;
   resolvedIssuesByVehicle: Map<number, VehicleIssueEntry[]>;
@@ -389,7 +385,6 @@ export function VehiclesTable({
                     toolkitChecklistsByVehicle,
                     vehicleRegById,
                     tyreLogsByVehicle,
-                    photosByVehicle,
                     issuesByVehicle,
                     checklistFlagsByVehicle,
                     resolvedIssuesByVehicle,

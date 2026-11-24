@@ -6,22 +6,23 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
   OUTBOX_CHANGED_EVENT,
-  correctMileageAndRequeue,
   deleteFromOutbox,
   flushOutbox,
   listOutbox,
   outboxMileage,
+  outboxMileageField,
+  requeue,
   type OutboxRecord,
-} from "@/lib/checklist-outbox";
+} from "@/lib/driver-app-outbox";
 
 // How often to retry while the app is open and the phone reports a connection
 // (signal can be too weak to send even when "online").
 const RETRY_INTERVAL_MS = 60_000;
 
-// Shows checklists saved on this phone that haven't been sent yet, and sends
-// them whenever the app is open with signal - the only automatic path on
-// iPhones, which don't support background sync.
-export function ChecklistOutboxStatus() {
+// Shows driver app submissions saved on this phone that haven't been sent yet,
+// and sends them whenever the app is open with signal - the only automatic
+// path on iPhones, which don't support background sync.
+export function OutboxStatus() {
   const [records, setRecords] = useState<OutboxRecord[]>([]);
   const [isSending, setIsSending] = useState(false);
 
@@ -86,7 +87,7 @@ export function ChecklistOutboxStatus() {
         <div className="space-y-2 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
           <p className="flex items-center gap-2 font-medium">
             <CloudUpload className="size-4 shrink-0" />
-            {pending.length === 1 ? "1 checklist" : `${pending.length} checklists`} waiting to send
+            {pending.length === 1 ? "1 item" : `${pending.length} items`} waiting to send
           </p>
           <ul className="list-inside list-disc text-xs">
             {pending.map((r) => (
@@ -103,18 +104,29 @@ export function ChecklistOutboxStatus() {
         </div>
       )}
       {needsAttention.map((record) => (
-        <RejectedChecklist key={record.id} record={record} />
+        <RejectedSubmission key={record.id} record={record} />
       ))}
     </div>
   );
 }
 
-function RejectedChecklist({ record }: { record: OutboxRecord }) {
+// Confirmation shown by a driver app form whose submission was queued offline.
+export function SavedOfflineNotice() {
+  return (
+    <p className="text-muted-foreground text-sm">
+      There&apos;s no network right now. It&apos;s saved on this phone and will be sent
+      automatically when the phone is back on network.
+    </p>
+  );
+}
+
+function RejectedSubmission({ record }: { record: OutboxRecord }) {
+  const hasMileage = outboxMileageField(record) !== null;
   const [mileage, setMileage] = useState(outboxMileage(record));
   const [confirmingDiscard, setConfirmingDiscard] = useState(false);
 
   async function resend() {
-    await correctMileageAndRequeue(record.id, mileage.trim());
+    await requeue(record.id, mileage.trim());
     flushOutbox().catch(() => {});
   }
 
@@ -122,26 +134,30 @@ function RejectedChecklist({ record }: { record: OutboxRecord }) {
     <div className="space-y-2 rounded-md border border-red-300 bg-red-50 p-3 text-sm text-red-950">
       <p className="flex items-center gap-2 font-medium">
         <TriangleAlert className="size-4 shrink-0" />
-        Checklist not sent: {record.label}
+        Not sent: {record.label}
       </p>
       <p className="text-xs">{record.error}</p>
-      <div className="flex items-center gap-2">
-        <Input
-          type="number"
-          inputMode="numeric"
-          value={mileage}
-          onChange={(e) => setMileage(e.target.value)}
-          className="h-8 w-32 bg-white"
-          aria-label="Corrected mileage"
-        />
-        <span className="text-xs">km</span>
-        <Button size="sm" onClick={resend} disabled={!mileage.trim()}>
-          Resend
-        </Button>
-      </div>
+      {hasMileage ? (
+        <div className="flex items-center gap-2">
+          <Input
+            type="number"
+            inputMode="numeric"
+            value={mileage}
+            onChange={(e) => setMileage(e.target.value)}
+            className="h-8 w-32 bg-white"
+            aria-label="Corrected mileage"
+          />
+          <span className="text-xs">km</span>
+          <Button size="sm" onClick={resend} disabled={!mileage.trim()}>
+            Resend
+          </Button>
+        </div>
+      ) : (
+        <p className="text-xs">Discard it and submit it again with the correct details.</p>
+      )}
       {confirmingDiscard ? (
         <div className="flex flex-wrap items-center gap-2 text-xs">
-          <span>Discard this checklist? It will be lost.</span>
+          <span>Discard this? It will be lost.</span>
           <Button size="sm" variant="destructive" onClick={() => deleteFromOutbox(record.id)}>
             Yes, discard
           </Button>
@@ -155,7 +171,7 @@ function RejectedChecklist({ record }: { record: OutboxRecord }) {
           className="text-xs underline-offset-4 hover:underline"
           onClick={() => setConfirmingDiscard(true)}
         >
-          Discard checklist
+          Discard
         </button>
       )}
     </div>

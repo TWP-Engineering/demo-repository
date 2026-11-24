@@ -1,19 +1,16 @@
 import type { NextRequest } from "next/server";
 import { submitVehicleAndToolkitChecklist } from "@/app/checklist/actions";
+import { respondToOutboxSubmission } from "@/lib/outbox-endpoint";
 
-// Stable endpoint for the driver app's checklist outbox (see
-// src/lib/checklist-outbox.ts and public/sw.js). A plain route rather than the
-// server action, because server action IDs change on every deploy and a
-// checklist saved offline may only be sent after one.
+// Stable endpoint for checklists sent from the driver app's offline outbox
+// (see src/lib/driver-app-outbox.ts and public/sw.js). A plain route rather
+// than the server action, because server action IDs change on every deploy
+// and a checklist saved offline may only be sent after one.
 //
 // Body: multipart form data whose fields are the vehicle and toolkit checklist
-// forms, prefixed "vehicle." and "toolkit." respectively.
-//
-// Responses: 200 { ok: true } when recorded (or already recorded); 422 { error }
-// when validation rejected it (e.g. the mileage check) - the outbox keeps it and
-// shows the message for the driver to fix; 500 for anything else (database
-// blip etc.), which the outbox simply retries later.
-// Public like the /checklist page itself; validation happens in the action.
+// forms, prefixed "vehicle." and "toolkit." respectively. Responses: see
+// respondToOutboxSubmission. Public like the /checklist page itself;
+// validation happens in the action.
 export async function POST(request: NextRequest) {
   let body: FormData;
   try {
@@ -29,27 +26,5 @@ export async function POST(request: NextRequest) {
     else if (key.startsWith("toolkit.")) toolkitFormData.append(key.slice("toolkit.".length), value);
   }
 
-  try {
-    await submitVehicleAndToolkitChecklist(vehicleFormData, toolkitFormData);
-    return Response.json({ ok: true });
-  } catch (err) {
-    // Two deliveries of the same checklist racing each other: the loser hits
-    // the unique submission ID - it's recorded, so report success.
-    if (isUniqueViolation(err)) return Response.json({ ok: true });
-
-    // The action's validation throws plain Errors with driver-facing messages;
-    // anything else (e.g. a database error) may carry internals - don't echo it.
-    if (err instanceof Error && err.constructor === Error) {
-      return Response.json({ error: err.message }, { status: 422 });
-    }
-    console.error("Checklist submission failed:", err);
-    return Response.json({ error: "The checklist could not be saved. It will be retried." }, { status: 500 });
-  }
-}
-
-function isUniqueViolation(err: unknown): boolean {
-  for (let e: unknown = err; e && typeof e === "object"; e = (e as { cause?: unknown }).cause) {
-    if ((e as { code?: unknown }).code === "23505") return true;
-  }
-  return false;
+  return respondToOutboxSubmission(() => submitVehicleAndToolkitChecklist(vehicleFormData, toolkitFormData));
 }

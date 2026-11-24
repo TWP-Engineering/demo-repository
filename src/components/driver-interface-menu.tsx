@@ -20,7 +20,10 @@ export type DriverFleetOption = {
 };
 
 export function fleetOptionLabel(v: DriverFleetOption): string {
-  if (v.assetType === "Trailer") return `${v.registrationNumber} - Trailer`;
+  // Trailers are numbered instead of given callsigns (stored in `callsign`).
+  if (v.assetType === "Trailer") {
+    return v.callsign ? `${v.registrationNumber} - Trailer ${v.callsign}` : `${v.registrationNumber} - Trailer`;
+  }
   return v.callsign ? `${v.registrationNumber} - ${v.callsign}` : v.registrationNumber;
 }
 

@@ -11,7 +11,6 @@ import {
   toolkitChecklistItems,
   toolkitChecklistPhotos,
   tyreLogs,
-  vehiclePhotos,
   vehicleIssues,
   vehicleIssuePhotos,
   alertRecipients,
@@ -30,13 +29,20 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { daysUntil } from "@/components/fleet-badges";
+import { SERVICE_DUE_SOON_KM } from "@/components/fleet-badges";
 import { buildChecklistFlagsByVehicle } from "@/lib/checklist-flags";
+import { assetsOnExpedition } from "@/lib/open-trips";
+import { OnExpeditionDialog, type OnExpeditionEntry } from "@/components/on-expedition-dialog";
 import { VehiclesTable } from "@/components/vehicles-table";
 import { TrailersTable } from "@/components/trailers-table";
 import { AddFleetAssetDialog } from "@/components/add-fleet-asset-dialog";
 import { ArchivedFleetDialog } from "@/components/archived-fleet-dialog";
 import { MailingListDialog } from "@/components/mailing-list-dialog";
+
+// Summary card counts: green at zero (all good), the card's warning colour otherwise.
+function summaryCountClassName(count: number, warningClassName: string): string {
+  return `text-3xl font-semibold ${count > 0 ? warningClassName : "text-emerald-600"}`;
+}
 
 export default async function DashboardPage() {
   // All seven queries are independent of one another (no query depends on
@@ -53,7 +59,6 @@ export default async function DashboardPage() {
     toolkitItemRows,
     toolkitPhotoRows,
     tyreLogRows,
-    photoRows,
     issueRows,
     issuePhotoRows,
     alertRecipientRows,
@@ -77,10 +82,6 @@ export default async function DashboardPage() {
     db.select().from(toolkitChecklistItems),
     db.select().from(toolkitChecklistPhotos),
     db.select().from(tyreLogs),
-    db
-      .select()
-      .from(vehiclePhotos)
-      .orderBy(desc(vehiclePhotos.uploadedAt), desc(vehiclePhotos.id)),
     db
       .select()
       .from(vehicleIssues)
@@ -176,11 +177,13 @@ export default async function DashboardPage() {
     tyreLogsByVehicle.set(log.vehicleId, list);
   }
 
-  const photosByVehicle = new Map<number, (typeof photoRows)[number][]>();
-  for (const photo of photoRows) {
-    const list = photosByVehicle.get(photo.vehicleId) ?? [];
-    list.push(photo);
-    photosByVehicle.set(photo.vehicleId, list);
+  // A trailer's trips are the vehicle checklists it was towed on.
+  const checklistsByTrailer = new Map<number, (typeof checklists)[number][]>();
+  for (const checklist of checklists) {
+    if (checklist.trailerId == null) continue;
+    const list = checklistsByTrailer.get(checklist.trailerId) ?? [];
+    list.push(checklist);
+    checklistsByTrailer.set(checklist.trailerId, list);
   }
 
   const issuePhotosByIssueId = new Map<number, (typeof issuePhotoRows)[number][]>();
@@ -223,10 +226,39 @@ export default async function DashboardPage() {
       v.nextServiceDueMileage - v.currentMileage <= 0
   ).length;
 
-  const expiringDiscCount = activeFleet.filter((v) => {
-    const days = daysUntil(v.licenseDiscExpiry);
-    return days != null && days <= 30;
+  // Matches the orange Next Service badges; overdue vehicles have their own card.
+  const dueSoonCount = fleetVehicles.filter((v) => {
+    if (v.nextServiceDueMileage == null) return false;
+    const remaining = v.nextServiceDueMileage - v.currentMileage;
+    return remaining > 0 && remaining <= SERVICE_DUE_SOON_KM;
   }).length;
+
+  // Same count as the Issues column badges: reported issues plus "Not OK"
+  // checklist items, unresolved, on active vehicles and trailers.
+  const outstandingIssueCount = activeFleet.reduce(
+    (total, v) =>
+      total + (issuesByVehicle.get(v.id)?.length ?? 0) + (checklistFlagsByVehicle.get(v.id)?.length ?? 0),
+    0
+  );
+
+  const onExpedition = assetsOnExpedition(checklists);
+  const toExpeditionEntry = (asset: (typeof fleet)[number], towedBy?: boolean): OnExpeditionEntry | null => {
+    const pre = onExpedition.get(asset.id);
+    if (!pre) return null;
+    return {
+      registration: asset.registrationNumber,
+      trip: pre.tripName,
+      driver: pre.driverName,
+      since: pre.checklistDate,
+      ...(towedBy ? { towedBy: vehicleRegById.get(pre.vehicleId) ?? "—" } : {}),
+    };
+  };
+  const vehiclesOnExpedition = fleetVehicles
+    .map((v) => toExpeditionEntry(v))
+    .filter((e): e is OnExpeditionEntry => e !== null);
+  const trailersOnExpedition = trailers
+    .map((t) => toExpeditionEntry(t, true))
+    .filter((e): e is OnExpeditionEntry => e !== null);
 
   return (
     <div className="min-h-screen p-6 md:p-10">
@@ -255,27 +287,27 @@ export default async function DashboardPage() {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 lg:grid-cols-5">
           <Card>
             <CardHeader className="pb-2">
               <CardTitle className="text-muted-foreground text-sm font-medium">
-                Total Vehicles
+                Outstanding Issues
               </CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="text-3xl font-semibold">
-                {fleetVehicles.length}
+              <div className={summaryCountClassName(outstandingIssueCount, "text-rose-500")}>
+                {outstandingIssueCount}
               </div>
             </CardContent>
           </Card>
           <Card>
             <CardHeader className="pb-2">
               <CardTitle className="text-muted-foreground text-sm font-medium">
-                Total Trailers
+                Service Due Soon (≤{SERVICE_DUE_SOON_KM.toLocaleString("en-US")} km)
               </CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="text-3xl font-semibold">{trailers.length}</div>
+              <div className={summaryCountClassName(dueSoonCount, "text-orange-500")}>{dueSoonCount}</div>
             </CardContent>
           </Card>
           <Card>
@@ -285,23 +317,47 @@ export default async function DashboardPage() {
               </CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="text-3xl font-semibold text-red-500">
+              <div className={summaryCountClassName(overdueCount, "text-red-500")}>
                 {overdueCount}
               </div>
             </CardContent>
           </Card>
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-muted-foreground text-sm font-medium">
-                License Discs Expiring (30d)
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="text-3xl font-semibold text-amber-500">
-                {expiringDiscCount}
-              </div>
-            </CardContent>
-          </Card>
+          <OnExpeditionDialog
+            title="Vehicles Currently on Expedition"
+            entries={vehiclesOnExpedition}
+            trigger={
+              <button type="button" className="cursor-pointer rounded-xl text-left transition-shadow hover:shadow-md">
+                <Card className="h-full">
+                  <CardHeader className="pb-2">
+                    <CardTitle className="text-muted-foreground text-sm font-medium">
+                      Vehicles Currently on Expedition
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="text-3xl font-semibold">{vehiclesOnExpedition.length}</div>
+                  </CardContent>
+                </Card>
+              </button>
+            }
+          />
+          <OnExpeditionDialog
+            title="Trailers Currently on Expedition"
+            entries={trailersOnExpedition}
+            trigger={
+              <button type="button" className="cursor-pointer rounded-xl text-left transition-shadow hover:shadow-md">
+                <Card className="h-full">
+                  <CardHeader className="pb-2">
+                    <CardTitle className="text-muted-foreground text-sm font-medium">
+                      Trailers Currently on Expedition
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="text-3xl font-semibold">{trailersOnExpedition.length}</div>
+                  </CardContent>
+                </Card>
+              </button>
+            }
+          />
         </div>
 
         <Card>
@@ -321,7 +377,6 @@ export default async function DashboardPage() {
               toolkitChecklistsByVehicle={toolkitChecklistsByVehicle}
               vehicleRegById={vehicleRegById}
               tyreLogsByVehicle={tyreLogsByVehicle}
-              photosByVehicle={photosByVehicle}
               issuesByVehicle={issuesByVehicle}
               checklistFlagsByVehicle={checklistFlagsByVehicle}
               resolvedIssuesByVehicle={resolvedIssuesByVehicle}
@@ -342,7 +397,7 @@ export default async function DashboardPage() {
               trailers={trailers}
               documentsByVehicle={documentsByVehicle}
               tyreLogsByVehicle={tyreLogsByVehicle}
-              photosByVehicle={photosByVehicle}
+              checklistsByTrailer={checklistsByTrailer}
               issuesByVehicle={issuesByVehicle}
               resolvedIssuesByVehicle={resolvedIssuesByVehicle}
               resolvedChecklistFlagsByVehicle={resolvedChecklistFlagsByVehicle}

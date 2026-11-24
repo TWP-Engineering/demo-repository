@@ -13,7 +13,8 @@ import {
 import { cn } from "@/lib/utils";
 import { compressImage } from "@/lib/image-compression";
 import { selectClassName } from "@/components/vehicle-checklist-form";
-import { submitCrossBorderDocument } from "@/app/driverinterface/actions";
+import { submitFormThroughOutbox } from "@/lib/driver-app-outbox";
+import { SavedOfflineNotice } from "@/components/outbox-status";
 import { fleetOptionLabel, type DriverFleetOption } from "@/components/driver-interface-menu";
 
 export function AddCrossBorderDocumentDialog({
@@ -31,7 +32,7 @@ export function AddCrossBorderDocumentDialog({
   const [file, setFile] = useState<File | null>(null);
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
-  const [success, setSuccess] = useState(false);
+  const [success, setSuccess] = useState<false | "sent" | "queued">(false);
 
   function resetForm() {
     setVehicleId("");
@@ -82,8 +83,17 @@ export function AddCrossBorderDocumentDialog({
 
     startTransition(async () => {
       try {
-        await submitCrossBorderDocument(formData);
-        setSuccess(true);
+        const registration = fleet.find((v) => String(v.id) === vehicleId)?.registrationNumber ?? "";
+        const result = await submitFormThroughOutbox({
+          form: "cross-border-document",
+          label: `${documentType} - ${registration}`,
+          formData,
+        });
+        if (result.status === "rejected") {
+          setError(result.error);
+          return;
+        }
+        setSuccess(result.status);
       } catch (err) {
         setError(err instanceof Error ? err.message : "Something went wrong.");
       }
@@ -99,7 +109,10 @@ export function AddCrossBorderDocumentDialog({
         </DialogHeader>
         {success ? (
           <div className="space-y-3 py-4 text-center">
-            <p className="text-sm font-medium">Document added.</p>
+            <p className="text-sm font-medium">
+              {success === "sent" ? "Document added." : "Document saved on this phone."}
+            </p>
+            {success === "queued" && <SavedOfflineNotice />}
             <Button variant="outline" onClick={resetForm}>
               Add another
             </Button>

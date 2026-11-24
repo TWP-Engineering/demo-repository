@@ -14,6 +14,8 @@ import {
 import { cn } from "@/lib/utils";
 import { PhotoAttachments, selectClassName } from "@/components/vehicle-checklist-form";
 import { submitVehicleIssue } from "@/app/driverinterface/actions";
+import { submitFormThroughOutbox } from "@/lib/driver-app-outbox";
+import { SavedOfflineNotice } from "@/components/outbox-status";
 import { fleetOptionLabel, type DriverFleetOption } from "@/components/driver-interface-menu";
 
 const ISSUE_SEVERITY_OPTIONS = ["Minor Issue", "Major Issue"] as const;
@@ -79,7 +81,7 @@ export function ReportIssueDialog({
   const [photos, setPhotos] = useState<File[]>([]);
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
-  const [success, setSuccess] = useState(false);
+  const [success, setSuccess] = useState<false | "sent" | "queued">(false);
 
   const isMajor = severity === "Major Issue";
 
@@ -148,9 +150,26 @@ export function ReportIssueDialog({
 
     startTransition(async () => {
       try {
-        await submitVehicleIssue(formData);
-        setSuccess(true);
-        router.refresh();
+        // The dashboard is used online and has no outbox banner, so it sends
+        // directly; the driver app saves to the outbox so nothing is lost offline.
+        if (vehicle) {
+          await submitVehicleIssue(formData);
+          setSuccess("sent");
+          router.refresh();
+          return;
+        }
+        const registration = fleet?.find((v) => String(v.id) === vehicleId)?.registrationNumber ?? "";
+        const result = await submitFormThroughOutbox({
+          form: "report-issue",
+          label: `Report Issue - ${registration}`,
+          formData,
+        });
+        if (result.status === "rejected") {
+          setError(result.error);
+          return;
+        }
+        setSuccess(result.status);
+        if (result.status === "sent") router.refresh();
       } catch (err) {
         setError(err instanceof Error ? err.message : "Something went wrong.");
       }
@@ -168,7 +187,10 @@ export function ReportIssueDialog({
         </DialogHeader>
         {success ? (
           <div className="space-y-3 py-4 text-center">
-            <p className="text-sm font-medium">Issue reported.</p>
+            <p className="text-sm font-medium">
+              {success === "sent" ? "Issue reported." : "Issue saved on this phone."}
+            </p>
+            {success === "queued" && <SavedOfflineNotice />}
             <Button variant="outline" onClick={resetForm}>
               Report another issue
             </Button>

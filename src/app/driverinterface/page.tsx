@@ -18,7 +18,7 @@ import { buildChecklistFlagsByVehicle } from "@/lib/checklist-flags";
 import type { VehicleOverviewEntry } from "@/components/vehicle-overview-dialog";
 import { ServiceWorkerRegistration } from "@/components/service-worker-registration";
 import { HomeScreenReminder } from "@/components/home-screen-reminder";
-import { ChecklistOutboxStatus } from "@/components/checklist-outbox-status";
+import { OutboxStatus } from "@/components/outbox-status";
 
 export const metadata = {
   title: "TWP Driver Interface",
@@ -149,7 +149,7 @@ export default async function DriverInterfacePage() {
             </div>
             <ServiceWorkerRegistration />
             <HomeScreenReminder />
-            <ChecklistOutboxStatus />
+            <OutboxStatus />
             <DriverInterfaceMenu
               fleet={fleet}
               documentsByVehicleId={documentsByVehicleId}

@@ -4,8 +4,9 @@
 // 1. Keeps the driver app (/driverinterface) and the checklist (/checklist)
 //    usable with no signal: both pages and the files they need are saved on
 //    the phone, refreshed from the network whenever there is one.
-// 2. Sends checklists queued in the outbox via background sync (Android /
-//    Chrome only - iPhones send from the open app instead).
+// 2. Sends driver app submissions (checklists and the other forms) queued in
+//    the outbox via background sync (Android / Chrome only - iPhones send
+//    from the open app instead).
 //
 // Only the public driver pages are cached - never the staff dashboard.
 
@@ -159,7 +160,7 @@ async function imageWithFallback(request, url) {
 }
 
 // ---------------------------------------------------------------------------
-// Checklist outbox background sync. Mirrors src/lib/checklist-outbox.ts (same
+// Outbox background sync. Mirrors src/lib/driver-app-outbox.ts (same
 // IndexedDB database/store and record format) - keep both in sync.
 
 const DB_NAME = "twp-driver-app";
@@ -198,12 +199,18 @@ async function flushOutbox() {
       if (record.status !== "pending") continue;
 
       const body = new FormData();
-      for (const [name, value] of record.entries) {
-        if (typeof value === "string") body.append(name, value);
-        else body.append(name, value, value.name);
+      try {
+        for (const [name, value] of record.entries) {
+          if (typeof value === "string") body.append(name, value);
+          else body.append(name, value, value.name);
+        }
+      } catch {
+        // One unreadable record must not hold up the ones queued behind it.
+        continue;
       }
       // Throws when offline; rejecting the sync makes the browser retry later.
-      const response = await fetch("/api/checklists", { method: "POST", body });
+      // Records saved before other forms joined the outbox have no endpoint.
+      const response = await fetch(record.endpoint || "/api/checklists", { method: "POST", body });
 
       if (response.ok) {
         await storeRequest(db, "readwrite", (store) => store.delete(record.id));
@@ -211,7 +218,7 @@ async function flushOutbox() {
       } else if (response.status === 422) {
         const { error } = await response.json().catch(() => ({}));
         await storeRequest(db, "readwrite", (store) =>
-          store.put({ ...record, status: "attention", error: error || "The checklist was rejected." })
+          store.put({ ...record, status: "attention", error: error || "It was rejected." })
         );
         changed = true;
       } else {

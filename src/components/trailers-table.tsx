@@ -3,12 +3,12 @@
 import { useState } from "react";
 import { GripVertical, AlertTriangle } from "lucide-react";
 import type { InferSelectModel } from "drizzle-orm";
-import type { vehicles, vehicleDocuments, vehiclePhotos } from "@/db/schema";
+import type { vehicles, vehicleDocuments } from "@/db/schema";
 import { cn } from "@/lib/utils";
 import { useColumnOrder } from "@/hooks/use-column-order";
 import { SortableColumnHead } from "@/components/sortable-column-head";
 import { VehicleDocumentsDialog } from "@/components/vehicle-documents-dialog";
-import { VehiclePhotosDialog } from "@/components/vehicle-photos-dialog";
+import { TripHistoryDialog, type TripChecklist } from "@/components/trip-history-dialog";
 import { TyreLogSummaryDialog, type TyreLogEntry } from "@/components/tyre-log-summary-dialog";
 import { IssueHistoryDialog, type VehicleIssueEntry } from "@/components/issue-history-dialog";
 import { DriverDialog, LocationDialog } from "@/components/edit-text-dialog";
@@ -28,10 +28,10 @@ import {
 
 type Vehicle = InferSelectModel<typeof vehicles>;
 type VehicleDocument = InferSelectModel<typeof vehicleDocuments>;
-type VehiclePhoto = InferSelectModel<typeof vehiclePhotos>;
 
 type ColumnKey =
   | "registration"
+  | "number"
   | "purpose"
   | "documents"
   | "tyreLog"
@@ -46,6 +46,7 @@ type ColumnKey =
 
 const COLUMN_LABELS: Record<ColumnKey, string> = {
   registration: "Registration",
+  number: "No.",
   purpose: "Purpose",
   documents: "Documents",
   tyreLog: "Tyres",
@@ -65,12 +66,17 @@ const HIDDEN_COLUMNS = new Set<ColumnKey>(["aaCarnet", "insurance", "policeClear
 
 const COLUMN_ORDER_STORAGE_KEY = "trailers-table-column-order";
 
+// Frozen to the left edge while the table scrolls horizontally (same as the
+// vehicles table), so it is always rendered first regardless of saved order.
+const FROZEN_COLUMN: ColumnKey = "registration";
+const frozenColumnClassName = "sticky left-0 z-20 border-r bg-background";
+
 function renderCell(
   key: ColumnKey,
   trailer: Vehicle,
   documentsByVehicle: Map<number, VehicleDocument[]>,
   tyreLogsByVehicle: Map<number, TyreLogEntry[]>,
-  photosByVehicle: Map<number, VehiclePhoto[]>,
+  checklistsByTrailer: Map<number, TripChecklist[]>,
   issuesByVehicle: Map<number, VehicleIssueEntry[]>,
   checklistFlagsByVehicle: Map<number, ChecklistFlagEntry[]>,
   resolvedIssuesByVehicle: Map<number, VehicleIssueEntry[]>,
@@ -79,10 +85,9 @@ function renderCell(
   switch (key) {
     case "registration":
       return (
-        <VehiclePhotosDialog
-          vehicleId={trailer.id}
+        <TripHistoryDialog
           registrationNumber={trailer.registrationNumber}
-          photos={photosByVehicle.get(trailer.id) ?? []}
+          checklists={checklistsByTrailer.get(trailer.id) ?? []}
           trigger={
             <button
               type="button"
@@ -93,6 +98,9 @@ function renderCell(
           }
         />
       );
+    case "number":
+      // Trailers are numbered instead of given callsigns; stored in `callsign`.
+      return trailer.callsign ?? "—";
     case "purpose":
       return trailer.equipment ?? "—";
     case "documents":
@@ -163,7 +171,7 @@ export function TrailersTable({
   trailers,
   documentsByVehicle,
   tyreLogsByVehicle,
-  photosByVehicle,
+  checklistsByTrailer,
   issuesByVehicle,
   checklistFlagsByVehicle,
   resolvedIssuesByVehicle,
@@ -172,7 +180,7 @@ export function TrailersTable({
   trailers: Vehicle[];
   documentsByVehicle: Map<number, VehicleDocument[]>;
   tyreLogsByVehicle: Map<number, TyreLogEntry[]>;
-  photosByVehicle: Map<number, VehiclePhoto[]>;
+  checklistsByTrailer: Map<number, TripChecklist[]>;
   issuesByVehicle: Map<number, VehicleIssueEntry[]>;
   checklistFlagsByVehicle: Map<number, ChecklistFlagEntry[]>;
   resolvedIssuesByVehicle: Map<number, VehicleIssueEntry[]>;
@@ -182,7 +190,8 @@ export function TrailersTable({
     COLUMN_ORDER_STORAGE_KEY,
     DEFAULT_COLUMN_ORDER
   );
-  const order = fullOrder.filter((columnKey) => !HIDDEN_COLUMNS.has(columnKey));
+  const visibleOrder = fullOrder.filter((columnKey) => !HIDDEN_COLUMNS.has(columnKey));
+  const order = [FROZEN_COLUMN, ...visibleOrder.filter((columnKey) => columnKey !== FROZEN_COLUMN)];
   const [draggingKey, setDraggingKey] = useState<ColumnKey | null>(null);
 
   if (trailers.length === 0) {
@@ -204,6 +213,7 @@ export function TrailersTable({
               draggingKey={draggingKey}
               onDragStateChange={setDraggingKey}
               onReorder={moveColumn}
+              className={columnKey === FROZEN_COLUMN ? frozenColumnClassName : undefined}
             >
               {columnKey === "issues" ? (
                 <span
@@ -230,14 +240,17 @@ export function TrailersTable({
             {order.map((columnKey) => (
               <TableCell
                 key={columnKey}
-                className={cn(columnKey === "registration" && "font-medium")}
+                className={cn(
+                  columnKey === FROZEN_COLUMN && frozenColumnClassName,
+                  columnKey === "registration" && "font-medium"
+                )}
               >
                 {renderCell(
                 columnKey,
                 t,
                 documentsByVehicle,
                 tyreLogsByVehicle,
-                photosByVehicle,
+                checklistsByTrailer,
                 issuesByVehicle,
                 checklistFlagsByVehicle,
                 resolvedIssuesByVehicle,

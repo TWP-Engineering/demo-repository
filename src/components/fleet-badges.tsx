@@ -7,6 +7,11 @@ export function daysUntil(dateStr: string | null): number | null {
   return Math.ceil(diffMs / (1000 * 60 * 60 * 24));
 }
 
+// A service is "due soon" (orange) within this many km - shared with the
+// Fleet Overview's "Service Due Soon" card so the two always agree. The
+// service-due email has its own threshold (SERVICE_DUE_THRESHOLD_KM).
+export const SERVICE_DUE_SOON_KM = 3000;
+
 export function ServiceStatusBadge({
   currentMileage,
   nextServiceDueMileage,
@@ -25,7 +30,7 @@ export function ServiceStatusBadge({
       </Badge>
     );
   }
-  if (remaining <= 3000) {
+  if (remaining <= SERVICE_DUE_SOON_KM) {
     return (
       <Badge className="bg-orange-500 text-black">
         {remaining.toLocaleString()} km left

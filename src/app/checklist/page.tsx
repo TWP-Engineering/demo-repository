@@ -1,11 +1,12 @@
 import Image from "next/image";
 import { asc, isNull } from "drizzle-orm";
 import { db } from "@/db";
-import { vehicles } from "@/db/schema";
+import { vehicles, vehicleChecklists } from "@/db/schema";
+import { openTripsByVehicle } from "@/lib/open-trips";
 import { Card, CardContent } from "@/components/ui/card";
 import { VehicleChecklistForm } from "@/components/vehicle-checklist-form";
 import { ServiceWorkerRegistration } from "@/components/service-worker-registration";
-import { ChecklistOutboxStatus } from "@/components/checklist-outbox-status";
+import { OutboxStatus } from "@/components/outbox-status";
 
 export const metadata = {
   title: "TWP Vehicle Checklist",
@@ -16,17 +17,28 @@ export const dynamic = "force-dynamic";
 export default async function ChecklistPage() {
   // Single query for both vehicles and trailers (one round-trip instead of
   // two identical queries differing only by assetType filter), split in memory.
-  const activeFleet = await db
-    .select({
-      id: vehicles.id,
-      registrationNumber: vehicles.registrationNumber,
-      callsign: vehicles.callsign,
-      assetType: vehicles.assetType,
-      currentMileage: vehicles.currentMileage,
-    })
-    .from(vehicles)
-    .where(isNull(vehicles.archivedAt))
-    .orderBy(asc(vehicles.id));
+  const [activeFleet, tripRows] = await Promise.all([
+    db
+      .select({
+        id: vehicles.id,
+        registrationNumber: vehicles.registrationNumber,
+        callsign: vehicles.callsign,
+        assetType: vehicles.assetType,
+        currentMileage: vehicles.currentMileage,
+      })
+      .from(vehicles)
+      .where(isNull(vehicles.archivedAt))
+      .orderBy(asc(vehicles.id)),
+    db
+      .select({
+        vehicleId: vehicleChecklists.vehicleId,
+        checklistType: vehicleChecklists.checklistType,
+        tripName: vehicleChecklists.tripName,
+        submittedAt: vehicleChecklists.submittedAt,
+      })
+      .from(vehicleChecklists),
+  ]);
+  const openTripsByVehicleId = openTripsByVehicle(tripRows);
 
   const fleetVehicles = activeFleet.filter((v) => v.assetType === "Vehicle");
   const fleetTrailers = activeFleet.filter((v) => v.assetType === "Trailer");
@@ -55,13 +67,14 @@ export default async function ChecklistPage() {
           </div>
         </div>
         <ServiceWorkerRegistration />
-        <ChecklistOutboxStatus />
+        <OutboxStatus />
         <Card>
           <CardContent>
             <VehicleChecklistForm
               vehicles={fleetVehicles}
               trailers={fleetTrailers}
               lastMileageByVehicleId={lastMileageByVehicleId}
+              openTripsByVehicleId={openTripsByVehicleId}
             />
           </CardContent>
         </Card>

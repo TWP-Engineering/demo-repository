@@ -22,7 +22,8 @@ import {
   TYRE_TYPE_OPTIONS,
   TYRE_BRAND_OPTIONS,
 } from "@/lib/tyres";
-import { submitTyreLog } from "@/app/driverinterface/actions";
+import { submitFormThroughOutbox } from "@/lib/driver-app-outbox";
+import { SavedOfflineNotice } from "@/components/outbox-status";
 import { mileageRangeError } from "@/lib/mileage-validation";
 import { fleetOptionLabel, type DriverFleetOption } from "@/components/driver-interface-menu";
 
@@ -251,7 +252,7 @@ export function TyreLogDialog({
   const [activePosition, setActivePosition] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
-  const [success, setSuccess] = useState(false);
+  const [success, setSuccess] = useState<false | "sent" | "queued">(false);
 
   const isTrailer = fleet.find((v) => String(v.id) === vehicleId)?.assetType === "Trailer";
   const positions = isTrailer ? TRAILER_TYRE_POSITION_LABELS : ALL_TYRE_POSITION_LABELS;
@@ -354,8 +355,19 @@ export function TyreLogDialog({
 
     startTransition(async () => {
       try {
-        await submitTyreLog(formData);
-        setSuccess(true);
+        const registration = fleet.find((v) => String(v.id) === vehicleId)?.registrationNumber ?? "";
+        // Each tyre carries its own mileage, so a rejected log is discarded and
+        // re-logged rather than corrected from the outbox banner.
+        const result = await submitFormThroughOutbox({
+          form: "log-tyres",
+          label: `Log Tyres - ${registration}`,
+          formData,
+        });
+        if (result.status === "rejected") {
+          setError(result.error);
+          return;
+        }
+        setSuccess(result.status);
       } catch (err) {
         setError(err instanceof Error ? err.message : "Something went wrong.");
       }
@@ -371,7 +383,10 @@ export function TyreLogDialog({
         </DialogHeader>
         {success ? (
           <div className="space-y-3 py-4 text-center">
-            <p className="text-sm font-medium">Tyres logged.</p>
+            <p className="text-sm font-medium">
+              {success === "sent" ? "Tyres logged." : "Tyres saved on this phone."}
+            </p>
+            {success === "queued" && <SavedOfflineNotice />}
             <Button variant="outline" onClick={() => handleOpenChange(true)}>
               Log more tyres
             </Button>

@@ -15,6 +15,7 @@ import {
 } from "@/db/schema";
 import { recordMileageAndRefreshVehicle } from "@/lib/mileage";
 import { mileageRangeError } from "@/lib/mileage-validation";
+import { claimSubmission, isAlreadyRecorded, submissionMeta } from "@/lib/client-submission";
 import { sendIssueReportEmail } from "@/lib/issue-alerts";
 import { checkAndSendServiceDueAlert } from "@/lib/fleet-alerts";
 import { s3, S3_BUCKET } from "@/lib/s3";
@@ -74,6 +75,9 @@ function isValidTyreInput(
 }
 
 export async function submitTyreLog(formData: FormData) {
+  const meta = submissionMeta(formData);
+  if (await isAlreadyRecorded(meta)) return;
+
   const vehicleId = Number(formData.get("vehicleId"));
   const driverName = requiredString(formData.get("driverName"));
   const tyresRaw = formData.get("tyres");
@@ -115,9 +119,10 @@ export async function submitTyreLog(formData: FormData) {
     }
   }
 
-  const loggedDate = new Date().toISOString().slice(0, 10);
+  const loggedDate = meta.submittedAt.toISOString().slice(0, 10);
 
   await db.transaction(async (tx) => {
+    await claimSubmission(tx, meta, "tyre-log");
     await tx.insert(tyreLogs).values(
       tyres.map((tyre) => ({
         vehicleId,
@@ -138,6 +143,7 @@ export async function submitTyreLog(formData: FormData) {
         vehicleId,
         mileage: mileageForSubmission,
         source: "Tyre Log",
+        dateRecorded: meta.submittedAt,
       });
     }
   });
@@ -177,6 +183,9 @@ async function uploadIssuePhotos(
 }
 
 export async function submitVehicleIssue(formData: FormData) {
+  const meta = submissionMeta(formData);
+  if (await isAlreadyRecorded(meta)) return;
+
   const vehicleId = Number(formData.get("vehicleId"));
   const driverName = requiredString(formData.get("driverName"));
   const description = requiredString(formData.get("description"));
@@ -206,10 +215,11 @@ export async function submitVehicleIssue(formData: FormData) {
     throw new Error("Vehicle not found.");
   }
 
-  const reportedAt = new Date();
+  const reportedAt = meta.submittedAt;
   const photoRows = await uploadIssuePhotos(formData, `vehicle-issues/${vehicleId}`);
 
   await db.transaction(async (tx) => {
+    await claimSubmission(tx, meta, "report-issue");
     const [issue] = await tx
       .insert(vehicleIssues)
       .values({
@@ -253,6 +263,9 @@ export async function submitVehicleIssue(formData: FormData) {
 }
 
 export async function submitCrossBorderDocument(formData: FormData) {
+  const meta = submissionMeta(formData);
+  if (await isAlreadyRecorded(meta)) return;
+
   const vehicleId = Number(formData.get("vehicleId"));
   const documentTypeRaw = formData.get("documentType");
   const expiryDate = formData.get("expiryDate");
@@ -294,18 +307,24 @@ export async function submitCrossBorderDocument(formData: FormData) {
     })
   );
 
-  await db
-    .insert(vehicleDocuments)
-    .values({ vehicleId, documentType, fileKey, fileName: file.name, expiryDate, driverName })
-    .onConflictDoUpdate({
-      target: [vehicleDocuments.vehicleId, vehicleDocuments.documentType],
-      set: { fileKey, fileName: file.name, expiryDate, driverName, uploadedAt: new Date() },
-    });
+  await db.transaction(async (tx) => {
+    await claimSubmission(tx, meta, "cross-border-document");
+    await tx
+      .insert(vehicleDocuments)
+      .values({ vehicleId, documentType, fileKey, fileName: file.name, expiryDate, driverName })
+      .onConflictDoUpdate({
+        target: [vehicleDocuments.vehicleId, vehicleDocuments.documentType],
+        set: { fileKey, fileName: file.name, expiryDate, driverName, uploadedAt: new Date() },
+      });
+  });
 
   revalidatePath("/dashboard");
 }
 
 export async function submitServiceLog(formData: FormData) {
+  const meta = submissionMeta(formData);
+  if (await isAlreadyRecorded(meta)) return;
+
   const vehicleId = Number(formData.get("vehicleId"));
   const driverName = requiredString(formData.get("driverName"));
   const mileageRaw = formData.get("mileage");
@@ -372,9 +391,10 @@ export async function submitServiceLog(formData: FormData) {
     requiresServiceBook && serviceBookFile instanceof File
       ? await uploadOne(serviceBookFile, "service-book")
       : null;
-  const reportedAt = new Date();
+  const reportedAt = meta.submittedAt;
 
   await db.transaction(async (tx) => {
+    await claimSubmission(tx, meta, "log-service");
     await tx.insert(serviceLogs).values({
       vehicleId,
       serviceDate: reportedAt.toISOString().slice(0, 10),

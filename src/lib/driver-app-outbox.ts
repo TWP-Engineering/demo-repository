@@ -1,26 +1,34 @@
-// Browser-only. The driver app's checklist outbox: every checklist is saved to
-// the phone (IndexedDB, photos included) before it's sent, so nothing is lost
-// when there's no signal. Queued checklists are sent by flushOutbox() - when
-// the app is open and back online (all phones) - and by the service worker's
+// Browser-only. The driver app's offline outbox: every submission (checklists,
+// Report Issue, Log Service, Log Tyres, IBDF/TIP/Carnet) is saved to the phone
+// (IndexedDB, photos included) before it's sent, so nothing is lost when
+// there's no signal. Queued submissions are sent by flushOutbox() - when the
+// app is open and back online (all phones) - and by the service worker's
 // background sync (Android/Chrome, even with the app closed).
 //
 // The storage format and send logic are mirrored in public/sw.js - keep both
-// in sync.
+// in sync. The database/store/tag names still say "checklist" because
+// checklists came first and phones may hold records saved under them.
 
 const DB_NAME = "twp-driver-app";
 const STORE = "checklist-outbox";
 export const OUTBOX_SYNC_TAG = "checklist-outbox";
 export const OUTBOX_CHANGED_EVENT = "checklist-outbox-changed";
-const ENDPOINT = "/api/checklists";
+// Records saved before other forms joined the outbox have no endpoint.
+const DEFAULT_ENDPOINT = "/api/checklists";
+const DEFAULT_MILEAGE_FIELD = "vehicle.mileage";
 
-// Form fields, prefixed "vehicle." / "toolkit." (see /api/checklists).
 export type OutboxEntry = [name: string, value: string | File];
 
 export type OutboxRecord = {
   id: string;
   createdAt: string;
-  // Shown in the outbox banner, e.g. "KJJ406EC - Pre-Expedition, 24 Nov 2026".
+  // Shown in the outbox banner, e.g. "Log Service - KJJ406EC".
   label: string;
+  // Where it's posted: /api/checklists or /api/driver-app/<form>.
+  endpoint?: string;
+  // The field holding the odometer reading, so a rejected mileage can be
+  // corrected from the banner; null when the form has none to correct.
+  mileageField?: string | null;
   entries: OutboxEntry[];
   // "attention": the server rejected it (e.g. the mileage check); it waits for
   // the driver to correct it instead of being retried as-is.
@@ -77,7 +85,7 @@ export function newSubmissionId(): string {
     : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
 }
 
-export function outboxEntries(vehicleFormData: FormData, toolkitFormData: FormData): OutboxEntry[] {
+export function checklistOutboxEntries(vehicleFormData: FormData, toolkitFormData: FormData): OutboxEntry[] {
   const prefixed = (prefix: string, formData: FormData) =>
     [...formData.entries()].map(([name, value]): OutboxEntry => [`${prefix}${name}`, value]);
   return [...prefixed("vehicle.", vehicleFormData), ...prefixed("toolkit.", toolkitFormData)];
@@ -94,14 +102,14 @@ async function send(record: OutboxRecord): Promise<SendOutcome> {
 
   let response: Response;
   try {
-    response = await fetch(ENDPOINT, { method: "POST", body });
+    response = await fetch(record.endpoint ?? DEFAULT_ENDPOINT, { method: "POST", body });
   } catch {
     return "offline";
   }
   if (response.ok) return "sent";
   if (response.status === 422) {
     const { error } = (await response.json().catch(() => ({}))) as { error?: string };
-    return { rejected: error ?? "The checklist was rejected." };
+    return { rejected: error ?? "It was rejected." };
   }
   return "retry";
 }
@@ -136,16 +144,44 @@ export async function submitThroughOutbox(record: Omit<OutboxRecord, "status">):
   return { status: "queued" };
 }
 
+// For the single-form driver app dialogs: tags the form with a submission ID
+// and fill-in time, then saves and sends it through the outbox.
+export function submitFormThroughOutbox({
+  form,
+  label,
+  formData,
+  mileageField = null,
+}: {
+  form: "report-issue" | "log-service" | "log-tyres" | "cross-border-document";
+  label: string;
+  formData: FormData;
+  mileageField?: string | null;
+}): Promise<SubmitResult> {
+  const id = newSubmissionId();
+  formData.set("clientSubmissionId", id);
+  formData.set("filledAt", new Date().toISOString());
+  return submitThroughOutbox({
+    id,
+    createdAt: new Date().toISOString(),
+    label,
+    endpoint: `/api/driver-app/${form}`,
+    mileageField,
+    entries: [...formData.entries()],
+  });
+}
+
 let flushing: Promise<void> | null = null;
 
-// Sends every pending checklist. Safe to call often; concurrent calls share
+// Sends every pending submission. Safe to call often; concurrent calls share
 // one run. Records needing attention are left for the driver.
 export function flushOutbox(): Promise<void> {
   flushing ??= (async () => {
     try {
       for (const record of await listOutbox()) {
         if (record.status !== "pending") continue;
-        const outcome = await send(record);
+        // One unreadable record must not hold up the ones queued behind it;
+        // skip it this round and try again next time.
+        const outcome = await send(record).catch((): SendOutcome => "retry");
         if (outcome === "offline") break;
         if (outcome === "sent") await deleteFromOutbox(record.id);
         else if (typeof outcome === "object") await putRecord({ ...record, status: "attention", error: outcome.rejected });
@@ -157,17 +193,24 @@ export function flushOutbox(): Promise<void> {
   return flushing;
 }
 
-// The driver corrected the mileage of a rejected checklist; queue it again.
-export async function correctMileageAndRequeue(id: string, mileage: string) {
-  const record = (await listOutbox()).find((r) => r.id === id);
-  if (!record) return;
-  const entries = record.entries.map(([name, value]): OutboxEntry =>
-    name === "vehicle.mileage" ? [name, mileage] : [name, value]
-  );
-  await putRecord({ ...record, entries, status: "pending", error: undefined });
+export function outboxMileageField(record: OutboxRecord): string | null {
+  return record.mileageField === undefined ? DEFAULT_MILEAGE_FIELD : record.mileageField;
 }
 
 export function outboxMileage(record: OutboxRecord): string {
-  const entry = record.entries.find(([name]) => name === "vehicle.mileage");
+  const field = outboxMileageField(record);
+  const entry = field ? record.entries.find(([name]) => name === field) : undefined;
   return typeof entry?.[1] === "string" ? entry[1] : "";
+}
+
+// Puts a rejected submission back in the queue, with the driver's corrected
+// mileage when the form has one.
+export async function requeue(id: string, correctedMileage?: string) {
+  const record = (await listOutbox()).find((r) => r.id === id);
+  if (!record) return;
+  const field = outboxMileageField(record);
+  const entries = record.entries.map(([name, value]): OutboxEntry =>
+    field && name === field && correctedMileage !== undefined ? [name, correctedMileage] : [name, value]
+  );
+  await putRecord({ ...record, entries, status: "pending", error: undefined });
 }

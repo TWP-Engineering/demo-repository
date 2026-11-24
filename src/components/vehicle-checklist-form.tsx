@@ -17,7 +17,7 @@ import { TOOLKIT_CHECKLIST_SECTIONS, resolveToolkitItemLabel } from "@/lib/toolk
 import { COUNTRY_OPTIONS } from "@/lib/countries";
 import { compressImage, compressImages } from "@/lib/image-compression";
 import { formatDisplayDate } from "@/lib/utils";
-import { newSubmissionId, outboxEntries, submitThroughOutbox } from "@/lib/checklist-outbox";
+import { checklistOutboxEntries, newSubmissionId, submitThroughOutbox } from "@/lib/driver-app-outbox";
 import { useDeviceTown } from "@/components/use-device-town";
 import { mileageRangeError } from "@/lib/mileage-validation";
 
@@ -28,6 +28,9 @@ export type VehicleOption = {
 };
 
 export type ChecklistType = "Pre-Expedition" | "Post-Expedition";
+
+// Trip picker option for typing a trip name that isn't in the open trips list.
+const OTHER_TRIP = "__other__";
 
 export type ItemState = { checked: boolean; comment: string };
 
@@ -305,6 +308,7 @@ export function VehicleChecklistForm({
   trailers,
   vehicleId: fixedVehicleId,
   lastMileageByVehicleId,
+  openTripsByVehicleId,
   onSubmitted,
   onCancel,
 }: {
@@ -313,6 +317,8 @@ export function VehicleChecklistForm({
   vehicleId?: number;
   // Optional: without it the mileage range is only checked on final submit.
   lastMileageByVehicleId?: Record<number, number>;
+  // Optional: without it the trip name is always typed (see open-trips.ts).
+  openTripsByVehicleId?: Record<number, string[]>;
   onSubmitted?: () => void;
   onCancel?: () => void;
 }) {
@@ -327,9 +333,22 @@ export function VehicleChecklistForm({
   const [country, setCountry] = useState("");
   const [otherCountry, setOtherCountry] = useState("");
   const [tripName, setTripName] = useState("");
+  const [tripChoice, setTripChoice] = useState("");
   const [mileage, setMileage] = useState("");
   const [checklistType, setChecklistType] = useState<ChecklistType>("Pre-Expedition");
   const [date, setDate] = useState(todayIsoDate());
+
+  // A Post-Expedition checklist picks its trip from the vehicle's open trips
+  // (falling back to typing via "Other trip"), so the Pre and Post trip names
+  // match exactly. A choice left over from another vehicle/type doesn't count.
+  const openTrips =
+    checklistType === "Post-Expedition"
+      ? (openTripsByVehicleId?.[fixedVehicleId ?? Number(selectedVehicleId)] ?? [])
+      : [];
+  const validTripChoice =
+    tripChoice === OTHER_TRIP || openTrips.includes(tripChoice) ? tripChoice : "";
+  const trip =
+    openTrips.length > 0 && validTripChoice !== OTHER_TRIP ? validTripChoice : tripName.trim();
 
   const [towingTrailer, setTowingTrailer] = useState(false);
   const [trailerId, setTrailerId] = useState("");
@@ -372,6 +391,7 @@ export function VehicleChecklistForm({
     setCountry("");
     setOtherCountry("");
     setTripName("");
+    setTripChoice("");
     setMileage("");
     setChecklistType("Pre-Expedition");
     setDate(todayIsoDate());
@@ -412,8 +432,12 @@ export function VehicleChecklistForm({
         return;
       }
     }
-    if (!tripName.trim()) {
-      setError("Enter the trip name.");
+    if (!trip) {
+      setError(
+        openTrips.length > 0 && validTripChoice !== OTHER_TRIP
+          ? "Select the trip."
+          : "Enter the trip name."
+      );
       return;
     }
     if (mileage.trim() === "" || Number.isNaN(Number(mileage))) {
@@ -464,7 +488,7 @@ export function VehicleChecklistForm({
       formData.set("latitude", String(deviceTown.latitude));
       formData.set("longitude", String(deviceTown.longitude));
     }
-    formData.set("tripName", tripName);
+    formData.set("tripName", trip);
     formData.set("checklistType", checklistType);
     formData.set("mileage", mileage);
     formData.set("checklistDate", date);
@@ -531,7 +555,9 @@ export function VehicleChecklistForm({
           id: vehicleFormData.get("clientSubmissionId") as string,
           createdAt: new Date().toISOString(),
           label: `${registration} - ${checklistType}, ${formatDisplayDate(date)}`,
-          entries: outboxEntries(vehicleFormData, toolkitFormData),
+          endpoint: "/api/checklists",
+          mileageField: "vehicle.mileage",
+          entries: checklistOutboxEntries(vehicleFormData, toolkitFormData),
         });
         if (result.status === "rejected") {
           setError(result.error);
@@ -658,22 +684,7 @@ export function VehicleChecklistForm({
             </>
           )}
         </Field>
-        <Field label="Trip Name">
-          <Input
-            value={tripName}
-            onChange={(e) => setTripName(e.target.value)}
-            placeholder="e.g. Middle Zambezi Expedition (Zim)"
-          />
-        </Field>
-        <Field label="Current Mileage">
-          <Input
-            type="number"
-            min={0}
-            value={mileage}
-            onChange={(e) => setMileage(e.target.value)}
-            placeholder="km"
-          />
-        </Field>
+        {/* Type comes before the trip: a Post-Expedition checklist picks its trip. */}
         <Field label="Checklist Type">
           <select
             value={checklistType}
@@ -683,6 +694,42 @@ export function VehicleChecklistForm({
             <option value="Pre-Expedition">Pre-Expedition</option>
             <option value="Post-Expedition">Post-Expedition</option>
           </select>
+        </Field>
+        <Field label="Trip Name">
+          {openTrips.length > 0 && (
+            <select
+              value={validTripChoice}
+              onChange={(e) => setTripChoice(e.target.value)}
+              className={selectClassName}
+            >
+              <option value="" disabled>
+                Select the trip
+              </option>
+              {openTrips.map((trip) => (
+                <option key={trip} value={trip}>
+                  {trip}
+                </option>
+              ))}
+              <option value={OTHER_TRIP}>Other trip</option>
+            </select>
+          )}
+          {(openTrips.length === 0 || validTripChoice === OTHER_TRIP) && (
+            <Input
+              value={tripName}
+              onChange={(e) => setTripName(e.target.value)}
+              placeholder="e.g. Middle Zambezi Expedition (Zim)"
+              className={openTrips.length > 0 ? "mt-2" : undefined}
+            />
+          )}
+        </Field>
+        <Field label="Current Mileage">
+          <Input
+            type="number"
+            min={0}
+            value={mileage}
+            onChange={(e) => setMileage(e.target.value)}
+            placeholder="km"
+          />
         </Field>
         <Field label="Date">
           <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
@@ -709,7 +756,7 @@ export function VehicleChecklistForm({
             {locationLabel}
           </p>
           <p>
-            <span className="text-muted-foreground">Trip:</span> {tripName}
+            <span className="text-muted-foreground">Trip:</span> {trip}
           </p>
           <p>
             <span className="text-muted-foreground">Mileage:</span> {mileage} km
@@ -761,7 +808,7 @@ export function VehicleChecklistForm({
                   {trailers.map((t) => (
                     <option key={t.id} value={t.id}>
                       {t.registrationNumber}
-                      {t.callsign ? ` - ${t.callsign}` : ""}
+                      {t.callsign ? ` - Trailer ${t.callsign}` : ""}
                     </option>
                   ))}
                 </select>
@@ -899,7 +946,7 @@ export function VehicleChecklistForm({
           {locationLabel}
         </p>
         <p>
-          <span className="text-muted-foreground">Trip:</span> {tripName}
+          <span className="text-muted-foreground">Trip:</span> {trip}
         </p>
         <p>
           <span className="text-muted-foreground">Mileage:</span> {mileage} km

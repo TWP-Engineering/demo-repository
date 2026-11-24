@@ -14,7 +14,8 @@ import { cn } from "@/lib/utils";
 import { compressImage } from "@/lib/image-compression";
 import { mileageRangeError } from "@/lib/mileage-validation";
 import { selectClassName } from "@/components/vehicle-checklist-form";
-import { submitServiceLog } from "@/app/driverinterface/actions";
+import { submitFormThroughOutbox } from "@/lib/driver-app-outbox";
+import { SavedOfflineNotice } from "@/components/outbox-status";
 import { fleetOptionLabel, type DriverFleetOption } from "@/components/driver-interface-menu";
 
 const INVOICE_TYPE_OPTIONS = ["Service", "Repair"] as const;
@@ -139,7 +140,7 @@ export function LogServiceDialog({
   const [serviceBookFile, setServiceBookFile] = useState<File | null>(null);
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
-  const [success, setSuccess] = useState(false);
+  const [success, setSuccess] = useState<false | "sent" | "queued">(false);
 
   function resetForm() {
     setVehicleId("");
@@ -202,10 +203,21 @@ export function LogServiceDialog({
       formData.set("serviceBookFile", serviceBookFile);
     }
 
+    const registration = vehicles.find((v) => String(v.id) === vehicleId)?.registrationNumber ?? "";
+
     startTransition(async () => {
       try {
-        await submitServiceLog(formData);
-        setSuccess(true);
+        const result = await submitFormThroughOutbox({
+          form: "log-service",
+          label: `Log Service - ${registration}`,
+          formData,
+          mileageField: "mileage",
+        });
+        if (result.status === "rejected") {
+          setError(result.error);
+          return;
+        }
+        setSuccess(result.status);
       } catch (err) {
         setError(err instanceof Error ? err.message : "Something went wrong.");
       }
@@ -221,7 +233,10 @@ export function LogServiceDialog({
         </DialogHeader>
         {success ? (
           <div className="space-y-3 py-4 text-center">
-            <p className="text-sm font-medium">Service logged.</p>
+            <p className="text-sm font-medium">
+              {success === "sent" ? "Service logged." : "Service saved on this phone."}
+            </p>
+            {success === "queued" && <SavedOfflineNotice />}
             <Button variant="outline" onClick={resetForm}>
               Log another service
             </Button>

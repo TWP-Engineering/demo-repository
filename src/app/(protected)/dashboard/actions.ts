@@ -16,7 +16,6 @@ import {
   vehicleChecklists,
   vehicleChecklistItems,
   toolkitChecklists,
-  vehiclePhotos,
   vehicleIssues,
 } from "@/db/schema";
 import { s3, S3_BUCKET } from "@/lib/s3";
@@ -614,73 +613,6 @@ export async function restoreChecklistItems(itemIds: number[]) {
     .update(vehicleChecklistItems)
     .set({ resolvedAt: null })
     .where(inArray(vehicleChecklistItems.id, itemIds));
-
-  revalidatePath("/dashboard");
-}
-
-export async function uploadVehiclePhotos(formData: FormData) {
-  const session = await auth.api.getSession({ headers: await headers() });
-  if (!session) {
-    throw new Error("Not authenticated.");
-  }
-
-  const vehicleId = Number(formData.get("vehicleId"));
-  const files = formData
-    .getAll("files")
-    .filter((f): f is File => f instanceof File && f.size > 0);
-
-  if (!Number.isInteger(vehicleId)) {
-    throw new Error("Invalid vehicle.");
-  }
-  if (files.length === 0) {
-    throw new Error("No files provided.");
-  }
-
-  await Promise.all(
-    files.map(async (file, index) => {
-      const ext = file.name.includes(".") ? file.name.split(".").pop() : null;
-      const fileKey = `vehicles/${vehicleId}/photos/${Date.now()}-${index}${ext ? `.${ext}` : ""}`;
-
-      const buffer = Buffer.from(await file.arrayBuffer());
-      await s3.send(
-        new PutObjectCommand({
-          Bucket: S3_BUCKET,
-          Key: fileKey,
-          Body: buffer,
-          ContentType: file.type || "application/octet-stream",
-        })
-      );
-
-      await db.insert(vehiclePhotos).values({ vehicleId, fileKey, fileName: file.name });
-    })
-  );
-
-  revalidatePath("/dashboard");
-}
-
-export async function deleteVehiclePhotos(vehicleId: number, ids: number[]) {
-  const session = await auth.api.getSession({ headers: await headers() });
-  if (!session) {
-    throw new Error("Not authenticated.");
-  }
-  if (!Number.isInteger(vehicleId) || ids.length === 0) {
-    throw new Error("No photos selected.");
-  }
-
-  const scope = and(inArray(vehiclePhotos.id, ids), eq(vehiclePhotos.vehicleId, vehicleId));
-
-  const photos = await db
-    .select({ fileKey: vehiclePhotos.fileKey })
-    .from(vehiclePhotos)
-    .where(scope);
-
-  await db.delete(vehiclePhotos).where(scope);
-
-  await Promise.all(
-    photos.map((photo) =>
-      s3.send(new DeleteObjectCommand({ Bucket: S3_BUCKET, Key: photo.fileKey }))
-    )
-  );
 
   revalidatePath("/dashboard");
 }

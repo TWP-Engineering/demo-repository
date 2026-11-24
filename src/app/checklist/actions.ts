@@ -31,6 +31,7 @@ import { getFlaggedItems, sendChecklistAlertEmail } from "@/lib/checklist-alerts
 import { checkAndSendServiceDueAlert } from "@/lib/fleet-alerts";
 import { formatDisplayDate } from "@/lib/utils";
 import { lookupTown } from "@/app/checklist/location-actions";
+import { submissionMeta, type SubmissionMeta } from "@/lib/client-submission";
 
 function optionalString(value: FormDataEntryValue | null): string | null {
   return typeof value === "string" && value.trim() !== "" ? value.trim() : null;
@@ -67,8 +68,6 @@ async function uploadChecklistPhotos(
     })
   );
 }
-
-type SubmissionMeta = { clientSubmissionId: string | null; submittedAt: Date };
 
 type VehicleChecklistInsertResult = {
   vehicleId: number;
@@ -360,25 +359,6 @@ export async function submitToolkitChecklist(formData: FormData) {
   });
 
   revalidatePath("/dashboard");
-}
-
-// Fields shared by both halves of a combined submission, set by the driver
-// app (see checklist-outbox.ts). Both are optional so older callers still work.
-function submissionMeta(formData: FormData): SubmissionMeta {
-  const clientSubmissionId = optionalString(formData.get("clientSubmissionId"));
-  const filledAtRaw = optionalString(formData.get("filledAt"));
-  const filledAt = filledAtRaw ? new Date(filledAtRaw) : null;
-  // Trust the phone's clock only within sane bounds; otherwise fall back to
-  // the time the server received it.
-  const now = Date.now();
-  const plausible =
-    filledAt && !Number.isNaN(filledAt.getTime()) &&
-    filledAt.getTime() <= now + 24 * 60 * 60 * 1000 &&
-    filledAt.getTime() >= now - 90 * 24 * 60 * 60 * 1000;
-  return {
-    clientSubmissionId: clientSubmissionId && clientSubmissionId.length <= 64 ? clientSubmissionId : null,
-    submittedAt: plausible ? filledAt : new Date(),
-  };
 }
 
 export async function submitVehicleAndToolkitChecklist(
