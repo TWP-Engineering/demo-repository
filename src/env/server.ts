@@ -45,6 +45,10 @@ const serverEnvSchema = z
     // alert_recipients table via getAlertRecipients().
     FLEET_ALERT_EMAILS: z.string().optional(),
 
+    // Optional: enables the checklist's nearest-town lookup via GeoNames. When
+    // unset (or the lookup fails) it falls back to OpenStreetMap's area lookup.
+    GEONAMES_USERNAME: z.string().min(1).optional(),
+
     // Shared secret required to call /api/cron/fleet-alerts. Optional, but
     // when unset that route always rejects rather than running unauthenticated.
     CRON_SECRET: z.string().optional(),

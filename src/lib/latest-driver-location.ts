@@ -5,56 +5,61 @@ import type { db as Database } from "@/db";
 type Tx = Parameters<Parameters<typeof Database.transaction>[0]>[0];
 
 // "Latest Driver" and "Location" have no history table, so after a checklist
-// is deleted they are rebuilt from the records that still exist. These are the
-// only writers of those columns: vehicle checklists (for the vehicle and its
-// towed trailer) set both, while Report Issue and Log Service set the driver.
-// A field is cleared when no remaining record ever set it.
+// is deleted they are rebuilt from the records that still exist. The recorded
+// writers are: vehicle checklists (for the vehicle and its towed trailer) set
+// both, while Report Issue and Log Service set the driver. A field is cleared
+// when no remaining record ever set it.
 //
-// Location can also be set by hand from the Fleet Overview, which leaves no
-// record, so it is only rebuilt while the vehicle still shows a location one
-// of the deleted checklists set. A manual edit, or an imported location that a
+// Both can also be set by hand from the Fleet Overview, which leaves no
+// record, so each is only rebuilt while the vehicle still shows a value one of
+// the deleted checklists set. A manual edit, or an imported value that a
 // deleted checklist never touched, is left alone.
 export async function refreshLatestDriverAndLocation(
   tx: Tx,
   vehicleId: number,
-  { deletedLocations }: { deletedLocations: string[] }
+  { deletedDrivers, deletedLocations }: { deletedDrivers: string[]; deletedLocations: string[] }
 ) {
   const [current] = await tx
-    .select({ currentLocation: vehicles.currentLocation })
+    .select({ driver: vehicles.landSupportName, location: vehicles.currentLocation })
     .from(vehicles)
     .where(eq(vehicles.id, vehicleId));
-  const includeLocation =
-    current?.currentLocation != null && deletedLocations.includes(current.currentLocation);
+  const includeDriver = current?.driver != null && deletedDrivers.includes(current.driver);
+  const includeLocation = current?.location != null && deletedLocations.includes(current.location);
+  if (!includeDriver && !includeLocation) return;
 
   const onVehicleOrAsTrailer = or(
     eq(vehicleChecklists.vehicleId, vehicleId),
     eq(vehicleChecklists.trailerId, vehicleId)
   );
 
-  const [checklist] = await tx
-    .select({ driverName: vehicleChecklists.driverName, at: vehicleChecklists.submittedAt })
-    .from(vehicleChecklists)
-    .where(onVehicleOrAsTrailer)
-    .orderBy(desc(vehicleChecklists.submittedAt), desc(vehicleChecklists.id))
-    .limit(1);
+  let latestDriverName: string | null = null;
+  if (includeDriver) {
+    const [checklist] = await tx
+      .select({ driverName: vehicleChecklists.driverName, at: vehicleChecklists.submittedAt })
+      .from(vehicleChecklists)
+      .where(onVehicleOrAsTrailer)
+      .orderBy(desc(vehicleChecklists.submittedAt), desc(vehicleChecklists.id))
+      .limit(1);
 
-  const [issue] = await tx
-    .select({ driverName: vehicleIssues.driverName, at: vehicleIssues.reportedAt })
-    .from(vehicleIssues)
-    .where(eq(vehicleIssues.vehicleId, vehicleId))
-    .orderBy(desc(vehicleIssues.reportedAt), desc(vehicleIssues.id))
-    .limit(1);
+    const [issue] = await tx
+      .select({ driverName: vehicleIssues.driverName, at: vehicleIssues.reportedAt })
+      .from(vehicleIssues)
+      .where(eq(vehicleIssues.vehicleId, vehicleId))
+      .orderBy(desc(vehicleIssues.reportedAt), desc(vehicleIssues.id))
+      .limit(1);
 
-  const [serviceLog] = await tx
-    .select({ driverName: serviceLogs.driverName, at: serviceLogs.createdAt })
-    .from(serviceLogs)
-    .where(and(eq(serviceLogs.vehicleId, vehicleId), isNotNull(serviceLogs.driverName)))
-    .orderBy(desc(serviceLogs.createdAt), desc(serviceLogs.id))
-    .limit(1);
+    const [serviceLog] = await tx
+      .select({ driverName: serviceLogs.driverName, at: serviceLogs.createdAt })
+      .from(serviceLogs)
+      .where(and(eq(serviceLogs.vehicleId, vehicleId), isNotNull(serviceLogs.driverName)))
+      .orderBy(desc(serviceLogs.createdAt), desc(serviceLogs.id))
+      .limit(1);
 
-  const latestDriver = [checklist, issue, serviceLog]
-    .filter((entry) => entry !== undefined)
-    .sort((a, b) => b.at.getTime() - a.at.getTime())[0];
+    const latest = [checklist, issue, serviceLog]
+      .filter((entry) => entry !== undefined)
+      .sort((a, b) => b.at.getTime() - a.at.getTime())[0];
+    latestDriverName = latest?.driverName ?? null;
+  }
 
   // A checklist submitted without a location leaves the existing one in place.
   const [located] = includeLocation
@@ -69,7 +74,7 @@ export async function refreshLatestDriverAndLocation(
   await tx
     .update(vehicles)
     .set({
-      landSupportName: latestDriver?.driverName ?? null,
+      ...(includeDriver ? { landSupportName: latestDriverName } : {}),
       ...(includeLocation ? { currentLocation: located?.currentLocation ?? null } : {}),
       updatedAt: new Date(),
     })

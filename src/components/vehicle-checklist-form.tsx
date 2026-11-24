@@ -3,7 +3,7 @@
 import { useRef, useState, useTransition } from "react";
 import type { ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { X } from "lucide-react";
+import { MapPin, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -18,6 +18,8 @@ import { COUNTRY_OPTIONS } from "@/lib/countries";
 import { compressImage, compressImages } from "@/lib/image-compression";
 import { formatDisplayDate } from "@/lib/utils";
 import { submitVehicleAndToolkitChecklist } from "@/app/checklist/actions";
+import { useDeviceTown } from "@/components/use-device-town";
+import { mileageRangeError } from "@/lib/mileage-validation";
 
 export type VehicleOption = {
   id: number;
@@ -302,12 +304,15 @@ export function VehicleChecklistForm({
   vehicles,
   trailers,
   vehicleId: fixedVehicleId,
+  lastMileageByVehicleId,
   onSubmitted,
   onCancel,
 }: {
   vehicles?: VehicleOption[];
   trailers?: VehicleOption[];
   vehicleId?: number;
+  // Optional: without it the mileage range is only checked on final submit.
+  lastMileageByVehicleId?: Record<number, number>;
   onSubmitted?: () => void;
   onCancel?: () => void;
 }) {
@@ -346,6 +351,16 @@ export function VehicleChecklistForm({
   const [toolkitNotes, setToolkitNotes] = useState("");
   const [toolkitPhotos, setToolkitPhotos] = useState<File[]>([]);
 
+  // Location comes from the device's GPS and can't be edited; the country
+  // picker only appears when it can't be detected.
+  const deviceTown = useDeviceTown();
+  const location =
+    deviceTown.status === "found"
+      ? deviceTown.town
+      : country === "Other"
+        ? otherCountry.trim()
+        : country;
+
   function resetAll() {
     setStep(1);
     setSelectedVehicleId("");
@@ -379,13 +394,19 @@ export function VehicleChecklistForm({
       setError("Enter the driver's name.");
       return;
     }
-    if (!country) {
-      setError("Select the vehicle's current location.");
+    if (deviceTown.status === "locating") {
+      setError("Still finding your location - please wait a moment.");
       return;
     }
-    if (country === "Other" && !otherCountry.trim()) {
-      setError("Enter the country name.");
-      return;
+    if (deviceTown.status === "unavailable") {
+      if (!country) {
+        setError("Select the vehicle's current location.");
+        return;
+      }
+      if (country === "Other" && !otherCountry.trim()) {
+        setError("Enter the country name.");
+        return;
+      }
     }
     if (!tripName.trim()) {
       setError("Enter the trip name.");
@@ -393,6 +414,12 @@ export function VehicleChecklistForm({
     }
     if (mileage.trim() === "" || Number.isNaN(Number(mileage))) {
       setError("Enter the current mileage.");
+      return;
+    }
+    const lastMileage = lastMileageByVehicleId?.[fixedVehicleId ?? Number(selectedVehicleId)];
+    const rangeError = lastMileage !== undefined && mileageRangeError(Number(mileage), lastMileage);
+    if (rangeError) {
+      setError(rangeError);
       return;
     }
     setError(null);
@@ -425,12 +452,10 @@ export function VehicleChecklistForm({
   }
 
   function buildVehicleFormData(vehicleId: number) {
-    const resolvedLocation = country === "Other" ? otherCountry.trim() : country;
-
     const formData = new FormData();
     formData.set("vehicleId", String(vehicleId));
     formData.set("driverName", driverName);
-    formData.set("currentLocation", resolvedLocation);
+    formData.set("currentLocation", location);
     formData.set("tripName", tripName);
     formData.set("checklistType", checklistType);
     formData.set("mileage", mileage);
@@ -550,27 +575,46 @@ export function VehicleChecklistForm({
           />
         </Field>
         <Field label="Current Location">
-          <select
-            value={country}
-            onChange={(e) => setCountry(e.target.value)}
-            className={selectClassName}
-          >
-            <option value="" disabled>
-              Select a country
-            </option>
-            {COUNTRY_OPTIONS.map((c) => (
-              <option key={c} value={c}>
-                {c}
-              </option>
-            ))}
-          </select>
-          {country === "Other" && (
-            <Input
-              value={otherCountry}
-              onChange={(e) => setOtherCountry(e.target.value)}
-              placeholder="Country name"
-              className="mt-2"
-            />
+          {deviceTown.status === "locating" && (
+            <p className="text-muted-foreground flex items-center gap-2 py-2 text-sm">
+              <MapPin className="size-4 shrink-0" />
+              Finding your location...
+            </p>
+          )}
+          {deviceTown.status === "found" && (
+            <p className="flex items-center gap-2 py-2 text-sm font-medium">
+              <MapPin className="size-4 shrink-0" />
+              {deviceTown.town}
+            </p>
+          )}
+          {deviceTown.status === "unavailable" && (
+            <>
+              <p className="text-muted-foreground mb-2 text-xs">
+                Your location couldn&apos;t be detected - select the country instead.
+              </p>
+              <select
+                value={country}
+                onChange={(e) => setCountry(e.target.value)}
+                className={selectClassName}
+              >
+                <option value="" disabled>
+                  Select a country
+                </option>
+                {COUNTRY_OPTIONS.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
+              {country === "Other" && (
+                <Input
+                  value={otherCountry}
+                  onChange={(e) => setOtherCountry(e.target.value)}
+                  placeholder="Country name"
+                  className="mt-2"
+                />
+              )}
+            </>
           )}
         </Field>
         <Field label="Trip Name">
@@ -621,7 +665,7 @@ export function VehicleChecklistForm({
           </p>
           <p>
             <span className="text-muted-foreground">Location:</span>{" "}
-            {country === "Other" ? otherCountry : country}
+            {location}
           </p>
           <p>
             <span className="text-muted-foreground">Trip:</span> {tripName}
@@ -811,7 +855,7 @@ export function VehicleChecklistForm({
         </p>
         <p>
           <span className="text-muted-foreground">Location:</span>{" "}
-          {country === "Other" ? otherCountry : country}
+          {location}
         </p>
         <p>
           <span className="text-muted-foreground">Trip:</span> {tripName}

@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/dialog";
 import { uploadServiceInvoice, deleteServiceLogs } from "@/app/(protected)/dashboard/actions";
 import { cn, formatDisplayDate } from "@/lib/utils";
+import { mileageRangeError } from "@/lib/mileage-validation";
 
 type ServiceLog = InferSelectModel<typeof serviceLogs>;
 
@@ -52,7 +53,7 @@ function InvoiceTypeToggle({
   );
 }
 
-function AddInvoiceForm({ vehicleId }: { vehicleId: number }) {
+function AddInvoiceForm({ vehicleId, currentMileage }: { vehicleId: number; currentMileage: number }) {
   const router = useRouter();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
@@ -82,6 +83,12 @@ function AddInvoiceForm({ vehicleId }: { vehicleId: number }) {
       setError("Select whether this is a new or an old invoice.");
       return;
     }
+    // Old invoices are historical and expected to carry a lower mileage.
+    const rangeError = invoiceAge === "New" && mileageRangeError(Number(mileage), currentMileage);
+    if (rangeError) {
+      setError(rangeError);
+      return;
+    }
 
     const formData = new FormData();
     formData.set("vehicleId", String(vehicleId));
@@ -99,8 +106,8 @@ function AddInvoiceForm({ vehicleId }: { vehicleId: number }) {
         setInvoiceAge("");
         if (fileInputRef.current) fileInputRef.current.value = "";
         router.refresh();
-      } catch {
-        setError("Upload failed.");
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Upload failed.");
       }
     });
   }
@@ -285,10 +292,12 @@ export function ServiceHistoryDialog({
   vehicleId,
   registrationNumber,
   serviceLogs: logs,
+  currentMileage,
 }: {
   vehicleId: number;
   registrationNumber: string;
   serviceLogs: ServiceLog[];
+  currentMileage: number;
 }) {
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
 
@@ -314,7 +323,7 @@ export function ServiceHistoryDialog({
           <DialogTitle>{registrationNumber} - Maintenance History</DialogTitle>
         </DialogHeader>
         <div className="space-y-3">
-          <AddInvoiceForm vehicleId={vehicleId} />
+          <AddInvoiceForm vehicleId={vehicleId} currentMileage={currentMileage} />
           {selectedIds.length > 0 && (
             <DeleteSelectedButton
               vehicleId={vehicleId}

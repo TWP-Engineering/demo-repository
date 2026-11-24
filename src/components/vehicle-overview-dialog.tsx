@@ -21,6 +21,9 @@ export type VehicleOverviewEntry = {
   comment: string | null;
   severity?: "Minor" | "Major";
   resolved?: boolean;
+  // `estimated` when no reading was taken with the entry itself and it was
+  // borrowed from the latest checklist / service history reading before it.
+  odometer: { km: number; estimated: boolean } | null;
 };
 
 function formatEntryDate(date: Date): string {
@@ -104,6 +107,18 @@ export function VehicleOverviewDialog({
                       <div className="text-muted-foreground flex flex-wrap items-center justify-between gap-2 text-xs">
                         <span>{formatEntryDate(entry.date)}</span>
                         <span>{entry.driverName}</span>
+                        {entry.odometer && (
+                          <span
+                            title={
+                              entry.odometer.estimated
+                                ? "Approximate - latest checklist or service reading before this issue"
+                                : undefined
+                            }
+                          >
+                            {entry.odometer.estimated ? "~" : ""}
+                            {entry.odometer.km.toLocaleString("en-US")} km
+                          </span>
+                        )}
                       </div>
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="bg-muted rounded-md px-2 py-0.5 text-xs font-medium">

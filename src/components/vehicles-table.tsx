@@ -19,7 +19,7 @@ import {
   type ToolkitChecklistWithItems,
 } from "@/components/checklist-history-dialog";
 import { IssueHistoryDialog, type VehicleIssueEntry } from "@/components/issue-history-dialog";
-import { LocationDialog } from "@/components/location-dialog";
+import { DriverDialog, LocationDialog } from "@/components/edit-text-dialog";
 import type { ChecklistFlagEntry } from "@/lib/checklist-flags";
 import { CrossBorderDocumentsDialog } from "@/components/cross-border-documents-dialog";
 import { TableBottomScrollbar } from "@/components/table-bottom-scrollbar";
@@ -104,7 +104,7 @@ function renderCell(
 ) {
   switch (key) {
     case "callsign":
-      return vehicle.callsign ?? "â€”";
+      return vehicle.callsign ?? "—";
     case "registration":
       return (
         <VehicleDetailsDialog
@@ -127,6 +127,7 @@ function renderCell(
           vehicleId={vehicle.id}
           registrationNumber={vehicle.registrationNumber}
           serviceLogs={serviceLogsByVehicle.get(vehicle.id) ?? []}
+          currentMileage={vehicle.currentMileage}
         />
       );
     case "mileage":
@@ -162,7 +163,13 @@ function renderCell(
         />
       );
     case "driver":
-      return vehicle.landSupportName ?? "â€”";
+      return (
+        <DriverDialog
+          vehicleId={vehicle.id}
+          registrationNumber={vehicle.registrationNumber}
+          value={vehicle.landSupportName}
+        />
+      );
     case "licenseDisc":
       return <DateExpiryBadge expiry={vehicle.licenseDiscExpiry} />;
     case "ibdfTip":
@@ -177,7 +184,7 @@ function renderCell(
         <LocationDialog
           vehicleId={vehicle.id}
           registrationNumber={vehicle.registrationNumber}
-          location={vehicle.currentLocation}
+          value={vehicle.currentLocation}
         />
       );
     case "issues":
@@ -215,10 +222,10 @@ function VehicleDetailsDialog({
   photos: VehiclePhoto[];
 }) {
   const tooltip = [
-    `Engine: ${vehicle.engine ?? "â€”"}`,
-    `Color: ${vehicle.color ?? "â€”"}`,
-    `Insurance: ${vehicle.insuranceProvider ?? "â€”"}${vehicle.insuranceDetails ? ` (${vehicle.insuranceDetails})` : ""}`,
-    `Master Key: ${vehicle.masterKeyTag ?? "â€”"}`,
+    `Engine: ${vehicle.engine ?? "—"}`,
+    `Color: ${vehicle.color ?? "—"}`,
+    `Insurance: ${vehicle.insuranceProvider ?? "—"}${vehicle.insuranceDetails ? ` (${vehicle.insuranceDetails})` : ""}`,
+    `Master Key: ${vehicle.masterKeyTag ?? "—"}`,
     `Long Range Fuel Tank: ${vehicle.longRangeFuelTank ? "Yes" : "No"}`,
   ].join("\n");
 

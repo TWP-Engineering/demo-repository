@@ -79,10 +79,12 @@ export function DriverInterfaceMenu({
   fleet,
   documentsByVehicleId,
   overviewByVehicleId,
+  lastMileageByVehicleId,
 }: {
   fleet: DriverFleetOption[];
   documentsByVehicleId: Record<number, DriverDocumentEntry[]>;
   overviewByVehicleId: Record<number, VehicleOverviewEntry[]>;
+  lastMileageByVehicleId: Record<number, number>;
 }) {
   const [view, setView] = useState<"menu" | "documents">("menu");
   const [selectedId, setSelectedId] = useState("");
@@ -134,6 +136,7 @@ export function DriverInterfaceMenu({
         />
         <LogServiceDialog
           fleet={fleet}
+          lastMileageByVehicleId={lastMileageByVehicleId}
           trigger={
             <Button variant="outline" className={`${outlineSkyClassName} w-[80%]`}>
               <span ref={serviceIconRef} className={tileIconSlotClassName}>
@@ -145,6 +148,7 @@ export function DriverInterfaceMenu({
         />
         <TyreLogDialog
           fleet={fleet}
+          lastMileageByVehicleId={lastMileageByVehicleId}
           trigger={
             <Button variant="outline" className={`${outlineRiverClassName} w-[80%]`}>
               <span ref={tyresIconRef} className={tileIconSlotClassName}>

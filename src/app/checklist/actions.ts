@@ -15,6 +15,7 @@ import {
   checklistTypeEnum,
 } from "@/db/schema";
 import { recordMileageAndRefreshVehicle } from "@/lib/mileage";
+import { mileageRangeError } from "@/lib/mileage-validation";
 import { s3, S3_BUCKET } from "@/lib/s3";
 import {
   VEHICLE_CHECKLIST_SECTIONS,
@@ -106,11 +107,19 @@ async function insertVehicleChecklist(formData: FormData): Promise<VehicleCheckl
   }
 
   const [vehicle] = await db
-    .select({ id: vehicles.id, registrationNumber: vehicles.registrationNumber })
+    .select({
+      id: vehicles.id,
+      registrationNumber: vehicles.registrationNumber,
+      currentMileage: vehicles.currentMileage,
+    })
     .from(vehicles)
     .where(eq(vehicles.id, vehicleId));
   if (!vehicle) {
     throw new Error("Vehicle not found.");
+  }
+  const rangeError = mileageRangeError(mileage, vehicle.currentMileage);
+  if (rangeError) {
+    throw new Error(rangeError);
   }
 
   const trailer = trailerId

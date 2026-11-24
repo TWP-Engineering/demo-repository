@@ -23,6 +23,7 @@ import { s3, S3_BUCKET } from "@/lib/s3";
 import { recordMileageAndRefreshVehicle, removeChecklistMileageAndRefreshVehicle } from "@/lib/mileage";
 import { checkAndSendServiceDueAlert } from "@/lib/fleet-alerts";
 import { refreshLatestDriverAndLocation } from "@/lib/latest-driver-location";
+import { mileageRangeError } from "@/lib/mileage-validation";
 import { TYRE_LOCATION_OPTIONS } from "@/lib/tyres";
 
 function slugify(value: string): string {
@@ -147,6 +148,30 @@ export async function updateVehicleLocation(vehicleId: number, location: string)
   await db
     .update(vehicles)
     .set({ currentLocation: trimmed, updatedAt: new Date() })
+    .where(eq(vehicles.id, vehicleId));
+
+  revalidatePath("/dashboard");
+}
+
+export async function updateVehicleDriver(vehicleId: number, driverName: string) {
+  const session = await auth.api.getSession({ headers: await headers() });
+  if (!session) {
+    throw new Error("Not authenticated.");
+  }
+  if (!Number.isInteger(vehicleId)) {
+    throw new Error("Invalid vehicle.");
+  }
+  const trimmed = driverName.trim();
+  if (!trimmed) {
+    throw new Error("Enter a driver name.");
+  }
+  if (trimmed.length > 100) {
+    throw new Error("Driver name is too long.");
+  }
+
+  await db
+    .update(vehicles)
+    .set({ landSupportName: trimmed, updatedAt: new Date() })
     .where(eq(vehicles.id, vehicleId));
 
   revalidatePath("/dashboard");
@@ -353,6 +378,20 @@ export async function uploadServiceInvoice(formData: FormData) {
   if (!(file instanceof File) || file.size === 0) {
     throw new Error("No file provided.");
   }
+  // Old invoices are historical and expected to carry a lower mileage.
+  if (isNewInvoice) {
+    const [vehicle] = await db
+      .select({ currentMileage: vehicles.currentMileage })
+      .from(vehicles)
+      .where(eq(vehicles.id, vehicleId));
+    if (!vehicle) {
+      throw new Error("Vehicle not found.");
+    }
+    const rangeError = mileageRangeError(mileage, vehicle.currentMileage);
+    if (rangeError) {
+      throw new Error(rangeError);
+    }
+  }
 
   const ext = file.name.includes(".") ? file.name.split(".").pop() : null;
   const fileKey = `vehicles/${vehicleId}/service-invoices/${Date.now()}${ext ? `.${ext}` : ""}`;
@@ -465,24 +504,26 @@ export async function deleteChecklists(
           mileage: vehicleChecklists.mileage,
           checklistDate: vehicleChecklists.checklistDate,
           trailerId: vehicleChecklists.trailerId,
+          driverName: vehicleChecklists.driverName,
           currentLocation: vehicleChecklists.currentLocation,
         });
 
-      // Vehicle/trailer id -> locations the deleted checklists set on it.
-      const affected = new Map<number, string[]>();
+      // Vehicle/trailer id -> driver names and locations the deleted checklists set on it.
+      const affected = new Map<number, { deletedDrivers: string[]; deletedLocations: string[] }>();
       for (const checklist of deleted) {
         await removeChecklistMileageAndRefreshVehicle(tx, checklist);
 
         for (const id of [checklist.vehicleId, checklist.trailerId]) {
           if (id === null) continue;
-          const locations = affected.get(id) ?? [];
-          if (checklist.currentLocation !== null) locations.push(checklist.currentLocation);
-          affected.set(id, locations);
+          const set = affected.get(id) ?? { deletedDrivers: [], deletedLocations: [] };
+          set.deletedDrivers.push(checklist.driverName);
+          if (checklist.currentLocation !== null) set.deletedLocations.push(checklist.currentLocation);
+          affected.set(id, set);
         }
       }
 
-      for (const [id, deletedLocations] of affected) {
-        await refreshLatestDriverAndLocation(tx, id, { deletedLocations });
+      for (const [id, deletedValues] of affected) {
+        await refreshLatestDriverAndLocation(tx, id, deletedValues);
       }
     });
 

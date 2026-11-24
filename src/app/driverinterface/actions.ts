@@ -14,6 +14,7 @@ import {
   serviceInvoiceTypeEnum,
 } from "@/db/schema";
 import { recordMileageAndRefreshVehicle } from "@/lib/mileage";
+import { mileageRangeError } from "@/lib/mileage-validation";
 import { sendIssueReportEmail } from "@/lib/issue-alerts";
 import { checkAndSendServiceDueAlert } from "@/lib/fleet-alerts";
 import { s3, S3_BUCKET } from "@/lib/s3";
@@ -82,7 +83,7 @@ export async function submitTyreLog(formData: FormData) {
   }
 
   const [vehicle] = await db
-    .select({ id: vehicles.id, assetType: vehicles.assetType })
+    .select({ id: vehicles.id, assetType: vehicles.assetType, currentMileage: vehicles.currentMileage })
     .from(vehicles)
     .where(eq(vehicles.id, vehicleId));
   if (!vehicle) {
@@ -106,6 +107,12 @@ export async function submitTyreLog(formData: FormData) {
   }
   if (!tyres.every((tyre) => isValidTyreInput(tyre, validPositions, !isTrailer))) {
     throw new Error("Invalid tyre entry.");
+  }
+  if (!isTrailer) {
+    for (const tyre of tyres) {
+      const rangeError = mileageRangeError(Number(tyre.mileage.trim()), vehicle.currentMileage);
+      if (rangeError) throw new Error(rangeError);
+    }
   }
 
   const loggedDate = new Date().toISOString().slice(0, 10);
@@ -173,8 +180,6 @@ export async function submitVehicleIssue(formData: FormData) {
   const vehicleId = Number(formData.get("vehicleId"));
   const driverName = requiredString(formData.get("driverName"));
   const description = requiredString(formData.get("description"));
-  const mileageRaw = formData.get("mileage");
-  const mileageInput = typeof mileageRaw === "string" ? mileageRaw : "";
   const severityRaw = formData.get("severity");
   const severity = severityRaw === "Major" ? "Major" : "Minor";
   const isMajor = severity === "Major";
@@ -193,23 +198,12 @@ export async function submitVehicleIssue(formData: FormData) {
   const [vehicle] = await db
     .select({
       id: vehicles.id,
-      assetType: vehicles.assetType,
       registrationNumber: vehicles.registrationNumber,
     })
     .from(vehicles)
     .where(eq(vehicles.id, vehicleId));
   if (!vehicle) {
     throw new Error("Vehicle not found.");
-  }
-
-  const isTrailer = vehicle.assetType === "Trailer";
-
-  let mileage: number | null = null;
-  if (!isTrailer) {
-    if (!isValidMileageInput(mileageInput)) {
-      throw new Error("Enter a valid mileage.");
-    }
-    mileage = Number(mileageInput.trim());
   }
 
   const reportedAt = new Date();
@@ -221,7 +215,6 @@ export async function submitVehicleIssue(formData: FormData) {
       .values({
         vehicleId,
         driverName,
-        mileage,
         description,
         severity,
         location,
@@ -240,15 +233,6 @@ export async function submitVehicleIssue(formData: FormData) {
       );
     }
 
-    if (mileage !== null) {
-      await recordMileageAndRefreshVehicle(tx, {
-        vehicleId,
-        mileage,
-        source: "Issue Report",
-        dateRecorded: reportedAt,
-      });
-    }
-
     await tx
       .update(vehicles)
       .set({ landSupportName: driverName, updatedAt: reportedAt })
@@ -258,7 +242,7 @@ export async function submitVehicleIssue(formData: FormData) {
   await sendIssueReportEmail({
     registrationNumber: vehicle.registrationNumber,
     driverName,
-    mileage,
+    mileage: null,
     description,
     reportedAt,
     severity,
@@ -351,7 +335,11 @@ export async function submitServiceLog(formData: FormData) {
   }
 
   const [vehicle] = await db
-    .select({ id: vehicles.id, registrationNumber: vehicles.registrationNumber })
+    .select({
+      id: vehicles.id,
+      registrationNumber: vehicles.registrationNumber,
+      currentMileage: vehicles.currentMileage,
+    })
     .from(vehicles)
     .where(eq(vehicles.id, vehicleId));
   if (!vehicle) {
@@ -359,6 +347,10 @@ export async function submitServiceLog(formData: FormData) {
   }
 
   const mileage = Number(mileageInput.trim());
+  const rangeError = mileageRangeError(mileage, vehicle.currentMileage);
+  if (rangeError) {
+    throw new Error(rangeError);
+  }
 
   async function uploadOne(file: File, label: string) {
     const ext = file.name.includes(".") ? file.name.split(".").pop() : null;

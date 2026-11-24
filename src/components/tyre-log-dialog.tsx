@@ -23,6 +23,7 @@ import {
   TYRE_BRAND_OPTIONS,
 } from "@/lib/tyres";
 import { submitTyreLog } from "@/app/driverinterface/actions";
+import { mileageRangeError } from "@/lib/mileage-validation";
 import { fleetOptionLabel, type DriverFleetOption } from "@/components/driver-interface-menu";
 
 type TyreSlotState = {
@@ -234,9 +235,11 @@ function TyreSlotFields({
 
 export function TyreLogDialog({
   fleet,
+  lastMileageByVehicleId,
   trigger,
 }: {
   fleet: DriverFleetOption[];
+  lastMileageByVehicleId: Record<number, number>;
   trigger: React.ReactNode;
 }) {
   const [open, setOpen] = useState(false);
@@ -318,6 +321,17 @@ export function TyreLogDialog({
       if (!isSlotFilled(slots[position], requireMileage)) {
         setError(`Complete all fields for ${position}, or leave it fully blank.`);
         return;
+      }
+    }
+
+    if (requireMileage) {
+      const lastMileage = lastMileageByVehicleId[Number(vehicleId)] ?? 0;
+      for (const position of filledPositions) {
+        const rangeError = mileageRangeError(Number(slots[position].mileage.trim()), lastMileage);
+        if (rangeError) {
+          setError(`${position}: ${rangeError}`);
+          return;
+        }
       }
     }
 

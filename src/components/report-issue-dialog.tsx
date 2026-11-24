@@ -72,7 +72,6 @@ export function ReportIssueDialog({
   const [severity, setSeverity] = useState<(typeof ISSUE_SEVERITY_OPTIONS)[number] | "">("");
   const [vehicleId, setVehicleId] = useState(fixedVehicleId);
   const [driverName, setDriverName] = useState("");
-  const [mileage, setMileage] = useState("");
   const [description, setDescription] = useState("");
   const [location, setLocation] = useState("");
   const [incidentAt, setIncidentAt] = useState("");
@@ -82,15 +81,12 @@ export function ReportIssueDialog({
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
 
-  const selectedVehicle = vehicle ?? fleet?.find((v) => String(v.id) === vehicleId);
-  const isTrailer = selectedVehicle?.assetType === "Trailer";
   const isMajor = severity === "Major Issue";
 
   function resetForm() {
     setSeverity("");
     setVehicleId(fixedVehicleId);
     setDriverName("");
-    setMileage("");
     setDescription("");
     setLocation("");
     setIncidentAt("");
@@ -121,13 +117,6 @@ export function ReportIssueDialog({
       setError("Enter your name.");
       return;
     }
-    if (!isTrailer) {
-      const n = Number(mileage.trim());
-      if (!mileage.trim() || !Number.isInteger(n) || n < 0) {
-        setError("Enter a valid mileage.");
-        return;
-      }
-    }
     if (!description.trim()) {
       setError("Describe the issue.");
       return;
@@ -147,7 +136,6 @@ export function ReportIssueDialog({
     formData.set("severity", isMajor ? "Major" : "Minor");
     formData.set("vehicleId", vehicleId);
     formData.set("driverName", driverName);
-    formData.set("mileage", mileage);
     formData.set("description", description);
     if (isMajor) {
       formData.set("location", location);
@@ -228,19 +216,6 @@ export function ReportIssueDialog({
                 placeholder="Driver's name"
               />
             </div>
-
-            {!isTrailer && (
-              <div className="space-y-1">
-                <label className="text-muted-foreground text-xs">Vehicle Mileage</label>
-                <Input
-                  type="number"
-                  inputMode="numeric"
-                  value={mileage}
-                  onChange={(e) => setMileage(e.target.value)}
-                  placeholder="Current mileage (km)"
-                />
-              </div>
-            )}
 
             <div className="space-y-1">
               <label className="text-muted-foreground text-xs">Issue Description</label>

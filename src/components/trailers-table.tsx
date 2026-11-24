@@ -11,7 +11,7 @@ import { VehicleDocumentsDialog } from "@/components/vehicle-documents-dialog";
 import { VehiclePhotosDialog } from "@/components/vehicle-photos-dialog";
 import { TyreLogSummaryDialog, type TyreLogEntry } from "@/components/tyre-log-summary-dialog";
 import { IssueHistoryDialog, type VehicleIssueEntry } from "@/components/issue-history-dialog";
-import { LocationDialog } from "@/components/location-dialog";
+import { DriverDialog, LocationDialog } from "@/components/edit-text-dialog";
 import type { ChecklistFlagEntry } from "@/lib/checklist-flags";
 import { CrossBorderDocumentsDialog } from "@/components/cross-border-documents-dialog";
 import { ExpiryBadge, BoolBadge, DateExpiryBadge } from "@/components/fleet-badges";
@@ -94,7 +94,7 @@ function renderCell(
         />
       );
     case "purpose":
-      return trailer.equipment ?? "â€”";
+      return trailer.equipment ?? "—";
     case "documents":
       return (
         <VehicleDocumentsDialog
@@ -117,11 +117,17 @@ function renderCell(
         <LocationDialog
           vehicleId={trailer.id}
           registrationNumber={trailer.registrationNumber}
-          location={trailer.currentLocation}
+          value={trailer.currentLocation}
         />
       );
     case "driver":
-      return trailer.landSupportName ?? "â€”";
+      return (
+        <DriverDialog
+          vehicleId={trailer.id}
+          registrationNumber={trailer.registrationNumber}
+          value={trailer.landSupportName}
+        />
+      );
     case "issues":
       return (
         <IssueHistoryDialog
@@ -147,7 +153,7 @@ function renderCell(
     case "aaCarnet":
       return <ExpiryBadge expiry={trailer.aaCarnetExpiry} />;
     case "insurance":
-      return trailer.insuranceDetails ?? "â€”";
+      return trailer.insuranceDetails ?? "—";
     case "policeClearance":
       return <BoolBadge value={trailer.policeClearance ?? false} />;
   }

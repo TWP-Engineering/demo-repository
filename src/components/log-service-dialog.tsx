@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { compressImage } from "@/lib/image-compression";
+import { mileageRangeError } from "@/lib/mileage-validation";
 import { selectClassName } from "@/components/vehicle-checklist-form";
 import { submitServiceLog } from "@/app/driverinterface/actions";
 import { fleetOptionLabel, type DriverFleetOption } from "@/components/driver-interface-menu";
@@ -120,9 +121,11 @@ function SinglePhotoField({
 
 export function LogServiceDialog({
   fleet,
+  lastMileageByVehicleId,
   trigger,
 }: {
   fleet: DriverFleetOption[];
+  lastMileageByVehicleId: Record<number, number>;
   trigger: React.ReactNode;
 }) {
   const vehicles = fleet.filter((v) => v.assetType === "Vehicle");
@@ -169,6 +172,11 @@ export function LogServiceDialog({
     const n = Number(mileage.trim());
     if (!mileage.trim() || !Number.isInteger(n) || n < 0) {
       setError("Enter a valid mileage.");
+      return;
+    }
+    const rangeError = mileageRangeError(n, lastMileageByVehicleId[Number(vehicleId)] ?? 0);
+    if (rangeError) {
+      setError(rangeError);
       return;
     }
     if (!invoiceType) {

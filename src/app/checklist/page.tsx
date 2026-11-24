@@ -20,6 +20,7 @@ export default async function ChecklistPage() {
       registrationNumber: vehicles.registrationNumber,
       callsign: vehicles.callsign,
       assetType: vehicles.assetType,
+      currentMileage: vehicles.currentMileage,
     })
     .from(vehicles)
     .where(isNull(vehicles.archivedAt))
@@ -27,6 +28,9 @@ export default async function ChecklistPage() {
 
   const fleetVehicles = activeFleet.filter((v) => v.assetType === "Vehicle");
   const fleetTrailers = activeFleet.filter((v) => v.assetType === "Trailer");
+  const lastMileageByVehicleId: Record<number, number> = Object.fromEntries(
+    fleetVehicles.map((v) => [v.id, v.currentMileage])
+  );
 
   return (
     <div className="min-h-screen p-4 sm:p-8">
@@ -50,7 +54,11 @@ export default async function ChecklistPage() {
         </div>
         <Card>
           <CardContent>
-            <VehicleChecklistForm vehicles={fleetVehicles} trailers={fleetTrailers} />
+            <VehicleChecklistForm
+              vehicles={fleetVehicles}
+              trailers={fleetTrailers}
+              lastMileageByVehicleId={lastMileageByVehicleId}
+            />
           </CardContent>
         </Card>
       </div>

@@ -1,5 +1,5 @@
 import Image from "next/image";
-import { isNull, asc } from "drizzle-orm";
+import { isNull, asc, inArray } from "drizzle-orm";
 import { db } from "@/db";
 import {
   vehicles,
@@ -7,6 +7,7 @@ import {
   vehicleIssues,
   vehicleChecklists,
   vehicleChecklistItems,
+  mileageHistory,
 } from "@/db/schema";
 import { Card, CardContent } from "@/components/ui/card";
 import {
@@ -23,7 +24,7 @@ export const metadata = {
 export const dynamic = "force-dynamic";
 
 export default async function DriverInterfacePage() {
-  const [fleet, documents, issueRows, vehicleChecklistRows, vehicleChecklistItemRows] =
+  const [fleet, documents, issueRows, vehicleChecklistRows, vehicleChecklistItemRows, mileageRows] =
     await Promise.all([
       db
         .select({
@@ -31,6 +32,7 @@ export default async function DriverInterfacePage() {
           registrationNumber: vehicles.registrationNumber,
           callsign: vehicles.callsign,
           assetType: vehicles.assetType,
+          currentMileage: vehicles.currentMileage,
         })
         .from(vehicles)
         .where(isNull(vehicles.archivedAt))
@@ -39,7 +41,32 @@ export default async function DriverInterfacePage() {
       db.select().from(vehicleIssues),
       db.select().from(vehicleChecklists),
       db.select().from(vehicleChecklistItems),
+      db
+        .select({
+          vehicleId: mileageHistory.vehicleId,
+          km: mileageHistory.mileageRecorded,
+          at: mileageHistory.dateRecorded,
+        })
+        .from(mileageHistory)
+        .where(inArray(mileageHistory.source, ["App Checklist", "Service Invoice"]))
+        .orderBy(asc(mileageHistory.dateRecorded)),
     ]);
+  const lastMileageByVehicleId: Record<number, number> = Object.fromEntries(
+    fleet.map((v) => [v.id, v.currentMileage])
+  );
+  const trailerIds = new Set(fleet.filter((v) => v.assetType === "Trailer").map((v) => v.id));
+
+  // Issue reports no longer ask for mileage, so their odometer is approximated
+  // from the latest checklist / service history reading on or before the issue.
+  function estimatedOdometer(vehicleId: number, at: Date): number | null {
+    let km: number | null = null;
+    for (const row of mileageRows) {
+      if (row.vehicleId !== vehicleId) continue;
+      if (row.at > at) break;
+      km = row.km;
+    }
+    return km;
+  }
   const documentsByVehicleId: Record<number, DriverDocumentEntry[]> = {};
   for (const doc of documents) {
     const list = documentsByVehicleId[doc.vehicleId] ?? [];
@@ -55,6 +82,9 @@ export default async function DriverInterfacePage() {
   }
 
   for (const issue of issueRows) {
+    const estimatedKm = trailerIds.has(issue.vehicleId)
+      ? null
+      : estimatedOdometer(issue.vehicleId, issue.reportedAt);
     pushOverviewEntry(issue.vehicleId, {
       id: `issue-${issue.id}`,
       date: issue.reportedAt,
@@ -64,6 +94,12 @@ export default async function DriverInterfacePage() {
       comment: null,
       severity: issue.severity,
       resolved: issue.resolvedAt != null,
+      odometer:
+        issue.mileage != null
+          ? { km: issue.mileage, estimated: false }
+          : estimatedKm != null
+            ? { km: estimatedKm, estimated: true }
+            : null,
     });
   }
 
@@ -80,6 +116,9 @@ export default async function DriverInterfacePage() {
         driverName: flag.driverName,
         label: flag.label,
         comment: flag.comment,
+        // A trailer's flags come from the tow vehicle's checklist, whose
+        // odometer isn't the trailer's.
+        odometer: trailerIds.has(vehicleId) ? null : { km: flag.mileage, estimated: false },
       });
     }
   }
@@ -109,6 +148,7 @@ export default async function DriverInterfacePage() {
               fleet={fleet}
               documentsByVehicleId={documentsByVehicleId}
               overviewByVehicleId={overviewByVehicleId}
+              lastMileageByVehicleId={lastMileageByVehicleId}
             />
           </CardContent>
         </Card>
