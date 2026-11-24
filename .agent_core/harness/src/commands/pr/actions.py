@@ -10,7 +10,7 @@ def _body(path: Path) -> str:
     if not path.is_file():
         typer.echo(f"Review response file not found: {path}", err=True)
         raise typer.Exit(code=1)
-    body = path.read_text().strip()
+    body = path.read_text(encoding="utf-8").strip()
     if not body:
         typer.echo(f"Review response file is empty: {path}", err=True)
         raise typer.Exit(code=1)

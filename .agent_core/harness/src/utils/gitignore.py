@@ -46,7 +46,7 @@ def ensure_symlink_paths_ignored(config: AgentCoreConfig, gitignore_file: Path) 
     if not entries:
         return []
 
-    existing = gitignore_file.read_text().splitlines() if gitignore_file.exists() else []
+    existing = gitignore_file.read_text(encoding="utf-8").splitlines() if gitignore_file.exists() else []
     seen = {line.strip() for line in existing}
     missing = [entry for entry in entries if entry not in seen]
     if not missing:
@@ -58,12 +58,12 @@ def ensure_symlink_paths_ignored(config: AgentCoreConfig, gitignore_file: Path) 
     if HEADER not in seen:
         lines.append(HEADER)
     lines.extend(missing)
-    gitignore_file.write_text("\n".join(lines).rstrip() + "\n")
+    gitignore_file.write_text("\n".join(lines).rstrip() + "\n", encoding="utf-8")
     return missing
 
 
 def ensure_agent_core_tmp_ignored(gitignore_file: Path) -> bool:
-    existing = gitignore_file.read_text().splitlines() if gitignore_file.exists() else []
+    existing = gitignore_file.read_text(encoding="utf-8").splitlines() if gitignore_file.exists() else []
     lines: list[str] = []
 
     for line in existing:
@@ -78,5 +78,5 @@ def ensure_agent_core_tmp_ignored(gitignore_file: Path) -> bool:
 
     changed = lines != existing
     if changed:
-        gitignore_file.write_text("\n".join(lines).rstrip() + "\n")
+        gitignore_file.write_text("\n".join(lines).rstrip() + "\n", encoding="utf-8")
     return changed
