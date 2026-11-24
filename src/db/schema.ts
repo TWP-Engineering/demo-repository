@@ -141,9 +141,14 @@ export const vehicleChecklists = pgTable('vehicle_checklists', {
   trailerId: integer('trailer_id').references(() => vehicles.id, { onDelete: 'set null' }),
   damagesNotes: text('damages_notes'),
   signatureName: varchar('signature_name', { length: 100 }),
+  // Generated on the phone, so a checklist re-sent from the driver app's
+  // offline outbox (e.g. after a dropped connection) is only recorded once.
+  clientSubmissionId: varchar('client_submission_id', { length: 64 }),
 
   submittedAt: timestamp('submitted_at').defaultNow().notNull(),
-});
+}, (table) => [
+  uniqueIndex('vehicle_checklists_client_submission_id_idx').on(table.clientSubmissionId),
+]);
 
 // 4b. Vehicle Checklist Items Table (one row per checklist item answered on a submission)
 export const vehicleChecklistItems = pgTable('vehicle_checklist_items', {
@@ -177,9 +182,13 @@ export const toolkitChecklists = pgTable('toolkit_checklists', {
   driverName: varchar('driver_name', { length: 100 }).notNull(),
   checklistDate: date('checklist_date').notNull(),
   notes: text('notes'),
+  // See vehicleChecklists.clientSubmissionId.
+  clientSubmissionId: varchar('client_submission_id', { length: 64 }),
 
   submittedAt: timestamp('submitted_at').defaultNow().notNull(),
-});
+}, (table) => [
+  uniqueIndex('toolkit_checklists_client_submission_id_idx').on(table.clientSubmissionId),
+]);
 
 // 4d. Toolkit Checklist Items Table (one row per item answered on a submission)
 export const toolkitChecklistItems = pgTable('toolkit_checklist_items', {

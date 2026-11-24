@@ -17,7 +17,7 @@ import { TOOLKIT_CHECKLIST_SECTIONS, resolveToolkitItemLabel } from "@/lib/toolk
 import { COUNTRY_OPTIONS } from "@/lib/countries";
 import { compressImage, compressImages } from "@/lib/image-compression";
 import { formatDisplayDate } from "@/lib/utils";
-import { submitVehicleAndToolkitChecklist } from "@/app/checklist/actions";
+import { newSubmissionId, outboxEntries, submitThroughOutbox } from "@/lib/checklist-outbox";
 import { useDeviceTown } from "@/components/use-device-town";
 import { mileageRangeError } from "@/lib/mileage-validation";
 
@@ -320,7 +320,7 @@ export function VehicleChecklistForm({
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
-  const [submitted, setSubmitted] = useState(false);
+  const [submitted, setSubmitted] = useState<false | "sent" | "queued">(false);
 
   const [selectedVehicleId, setSelectedVehicleId] = useState("");
   const [driverName, setDriverName] = useState("");
@@ -357,9 +357,13 @@ export function VehicleChecklistForm({
   const location =
     deviceTown.status === "found"
       ? deviceTown.town
-      : country === "Other"
-        ? otherCountry.trim()
-        : country;
+      : deviceTown.status === "positionOnly"
+        ? ""
+        : country === "Other"
+          ? otherCountry.trim()
+          : country;
+  const locationLabel =
+    deviceTown.status === "positionOnly" ? "GPS position recorded" : location;
 
   function resetAll() {
     setStep(1);
@@ -456,6 +460,10 @@ export function VehicleChecklistForm({
     formData.set("vehicleId", String(vehicleId));
     formData.set("driverName", driverName);
     formData.set("currentLocation", location);
+    if (deviceTown.status === "positionOnly") {
+      formData.set("latitude", String(deviceTown.latitude));
+      formData.set("longitude", String(deviceTown.longitude));
+    }
     formData.set("tripName", tripName);
     formData.set("checklistType", checklistType);
     formData.set("mileage", mileage);
@@ -509,13 +517,28 @@ export function VehicleChecklistForm({
     }
 
     const vehicleFormData = buildVehicleFormData(vehicleId);
+    vehicleFormData.set("clientSubmissionId", newSubmissionId());
+    vehicleFormData.set("filledAt", new Date().toISOString());
     const toolkitFormData = buildToolkitFormData(vehicleId);
+    const registration =
+      vehicles?.find((v) => v.id === vehicleId)?.registrationNumber ?? "Vehicle";
 
     startTransition(async () => {
       try {
-        await submitVehicleAndToolkitChecklist(vehicleFormData, toolkitFormData);
-        onSubmitted?.();
-        setSubmitted(true);
+        // Saved on the phone first; sent now if there's signal, otherwise
+        // automatically once there is.
+        const result = await submitThroughOutbox({
+          id: vehicleFormData.get("clientSubmissionId") as string,
+          createdAt: new Date().toISOString(),
+          label: `${registration} - ${checklistType}, ${formatDisplayDate(date)}`,
+          entries: outboxEntries(vehicleFormData, toolkitFormData),
+        });
+        if (result.status === "rejected") {
+          setError(result.error);
+          return;
+        }
+        if (result.status === "sent") onSubmitted?.();
+        setSubmitted(result.status);
       } catch (err) {
         setError(
           err instanceof Error ? err.message : "Something went wrong. Please try again."
@@ -527,11 +550,23 @@ export function VehicleChecklistForm({
   if (submitted) {
     return (
       <div className="space-y-3 py-8 text-center">
-        <p className="text-lg font-medium">Checklists submitted</p>
-        <p className="text-muted-foreground text-sm">
-          Thanks — the vehicle checklist and toolkit checklist have both been
-          recorded, and the fleet overview has been updated.
-        </p>
+        {submitted === "sent" ? (
+          <>
+            <p className="text-lg font-medium">Checklists submitted</p>
+            <p className="text-muted-foreground text-sm">
+              Thanks — the vehicle checklist and toolkit checklist have both been
+              recorded, and the fleet overview has been updated.
+            </p>
+          </>
+        ) : (
+          <>
+            <p className="text-lg font-medium">Saved on this phone</p>
+            <p className="text-muted-foreground text-sm">
+              There&apos;s no network right now. The checklists are saved and will be
+              sent automatically when this phone is back on network.
+            </p>
+          </>
+        )}
         <Button
           variant="outline"
           onClick={() => {
@@ -585,6 +620,12 @@ export function VehicleChecklistForm({
             <p className="flex items-center gap-2 py-2 text-sm font-medium">
               <MapPin className="size-4 shrink-0" />
               {deviceTown.town}
+            </p>
+          )}
+          {deviceTown.status === "positionOnly" && (
+            <p className="flex items-center gap-2 py-2 text-sm font-medium">
+              <MapPin className="size-4 shrink-0" />
+              GPS position recorded - the town will be added when the checklist is sent.
             </p>
           )}
           {deviceTown.status === "unavailable" && (
@@ -665,7 +706,7 @@ export function VehicleChecklistForm({
           </p>
           <p>
             <span className="text-muted-foreground">Location:</span>{" "}
-            {location}
+            {locationLabel}
           </p>
           <p>
             <span className="text-muted-foreground">Trip:</span> {tripName}
@@ -855,7 +896,7 @@ export function VehicleChecklistForm({
         </p>
         <p>
           <span className="text-muted-foreground">Location:</span>{" "}
-          {location}
+          {locationLabel}
         </p>
         <p>
           <span className="text-muted-foreground">Trip:</span> {tripName}

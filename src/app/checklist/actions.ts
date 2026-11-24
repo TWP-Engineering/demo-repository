@@ -30,6 +30,7 @@ import {
 import { getFlaggedItems, sendChecklistAlertEmail } from "@/lib/checklist-alerts";
 import { checkAndSendServiceDueAlert } from "@/lib/fleet-alerts";
 import { formatDisplayDate } from "@/lib/utils";
+import { lookupTown } from "@/app/checklist/location-actions";
 
 function optionalString(value: FormDataEntryValue | null): string | null {
   return typeof value === "string" && value.trim() !== "" ? value.trim() : null;
@@ -67,6 +68,8 @@ async function uploadChecklistPhotos(
   );
 }
 
+type SubmissionMeta = { clientSubmissionId: string | null; submittedAt: Date };
+
 type VehicleChecklistInsertResult = {
   vehicleId: number;
   registrationNumber: string;
@@ -79,10 +82,21 @@ type VehicleChecklistInsertResult = {
   damagesNotes: string | null;
 };
 
-async function insertVehicleChecklist(formData: FormData): Promise<VehicleChecklistInsertResult> {
+async function insertVehicleChecklist(
+  formData: FormData,
+  meta: SubmissionMeta = { clientSubmissionId: null, submittedAt: new Date() }
+): Promise<VehicleChecklistInsertResult> {
   const vehicleId = Number(formData.get("vehicleId"));
   const driverName = requiredString(formData.get("driverName"));
-  const currentLocation = optionalString(formData.get("currentLocation"));
+  // Filled in offline, the driver app only has a GPS position; the town is
+  // looked up now that it has reached the server.
+  const latitude = Number(formData.get("latitude"));
+  const longitude = Number(formData.get("longitude"));
+  const currentLocation =
+    optionalString(formData.get("currentLocation")) ??
+    (formData.has("latitude") && formData.has("longitude")
+      ? await lookupTown(latitude, longitude)
+      : null);
   const tripName = optionalString(formData.get("tripName"));
   const checklistTypeRaw = formData.get("checklistType");
   const mileage = Number(formData.get("mileage"));
@@ -189,6 +203,8 @@ async function insertVehicleChecklist(formData: FormData): Promise<VehicleCheckl
         trailerId,
         damagesNotes,
         signatureName,
+        clientSubmissionId: meta.clientSubmissionId,
+        submittedAt: meta.submittedAt,
       })
       .returning({ id: vehicleChecklists.id });
 
@@ -257,7 +273,10 @@ type ToolkitChecklistInsertResult = {
   notes: string | null;
 };
 
-async function insertToolkitChecklist(formData: FormData): Promise<ToolkitChecklistInsertResult> {
+async function insertToolkitChecklist(
+  formData: FormData,
+  meta: SubmissionMeta = { clientSubmissionId: null, submittedAt: new Date() }
+): Promise<ToolkitChecklistInsertResult> {
   const vehicleId = Number(formData.get("vehicleId"));
   const driverName = requiredString(formData.get("driverName"));
   const checklistDate = requiredString(formData.get("checklistDate"));
@@ -287,7 +306,14 @@ async function insertToolkitChecklist(formData: FormData): Promise<ToolkitCheckl
   await db.transaction(async (tx) => {
     const [checklist] = await tx
       .insert(toolkitChecklists)
-      .values({ vehicleId, driverName, checklistDate, notes })
+      .values({
+        vehicleId,
+        driverName,
+        checklistDate,
+        notes,
+        clientSubmissionId: meta.clientSubmissionId,
+        submittedAt: meta.submittedAt,
+      })
       .returning({ id: toolkitChecklists.id });
 
     await tx.insert(toolkitChecklistItems).values(
@@ -336,12 +362,50 @@ export async function submitToolkitChecklist(formData: FormData) {
   revalidatePath("/dashboard");
 }
 
+// Fields shared by both halves of a combined submission, set by the driver
+// app (see checklist-outbox.ts). Both are optional so older callers still work.
+function submissionMeta(formData: FormData): SubmissionMeta {
+  const clientSubmissionId = optionalString(formData.get("clientSubmissionId"));
+  const filledAtRaw = optionalString(formData.get("filledAt"));
+  const filledAt = filledAtRaw ? new Date(filledAtRaw) : null;
+  // Trust the phone's clock only within sane bounds; otherwise fall back to
+  // the time the server received it.
+  const now = Date.now();
+  const plausible =
+    filledAt && !Number.isNaN(filledAt.getTime()) &&
+    filledAt.getTime() <= now + 24 * 60 * 60 * 1000 &&
+    filledAt.getTime() >= now - 90 * 24 * 60 * 60 * 1000;
+  return {
+    clientSubmissionId: clientSubmissionId && clientSubmissionId.length <= 64 ? clientSubmissionId : null,
+    submittedAt: plausible ? filledAt : new Date(),
+  };
+}
+
 export async function submitVehicleAndToolkitChecklist(
   vehicleFormData: FormData,
   toolkitFormData: FormData
 ) {
-  const vehicleResult = await insertVehicleChecklist(vehicleFormData);
-  const toolkitResult = await insertToolkitChecklist(toolkitFormData);
+  const meta = submissionMeta(vehicleFormData);
+
+  // A checklist queued offline can arrive more than once (e.g. the response
+  // was lost on a weak connection). Skip whatever half is already recorded -
+  // before validating, since the vehicle's mileage now includes this very
+  // checklist - and don't re-send the alert email for a re-delivery.
+  const [existingVehicle, existingToolkit] = meta.clientSubmissionId
+    ? await Promise.all([
+        db.select({ id: vehicleChecklists.id }).from(vehicleChecklists)
+          .where(eq(vehicleChecklists.clientSubmissionId, meta.clientSubmissionId)).then((r) => r[0]),
+        db.select({ id: toolkitChecklists.id }).from(toolkitChecklists)
+          .where(eq(toolkitChecklists.clientSubmissionId, meta.clientSubmissionId)).then((r) => r[0]),
+      ])
+    : [undefined, undefined];
+
+  const vehicleResult = existingVehicle ? null : await insertVehicleChecklist(vehicleFormData, meta);
+  const toolkitResult = existingToolkit ? null : await insertToolkitChecklist(toolkitFormData, meta);
+  if (!vehicleResult || !toolkitResult) {
+    revalidatePath("/dashboard");
+    return;
+  }
 
   await sendChecklistAlertEmail({
     title: `${vehicleResult.checklistTypeRaw} Checklist - ${vehicleResult.registrationNumber}`,

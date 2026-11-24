@@ -4,6 +4,8 @@ import { db } from "@/db";
 import { vehicles } from "@/db/schema";
 import { Card, CardContent } from "@/components/ui/card";
 import { VehicleChecklistForm } from "@/components/vehicle-checklist-form";
+import { ServiceWorkerRegistration } from "@/components/service-worker-registration";
+import { ChecklistOutboxStatus } from "@/components/checklist-outbox-status";
 
 export const metadata = {
   title: "TWP Vehicle Checklist",
@@ -52,6 +54,8 @@ export default async function ChecklistPage() {
             </p>
           </div>
         </div>
+        <ServiceWorkerRegistration />
+        <ChecklistOutboxStatus />
         <Card>
           <CardContent>
             <VehicleChecklistForm
