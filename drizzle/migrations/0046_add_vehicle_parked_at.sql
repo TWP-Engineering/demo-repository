@@ -1,0 +1,1 @@
+ALTER TABLE "vehicles" ADD COLUMN "parked_at" timestamp;

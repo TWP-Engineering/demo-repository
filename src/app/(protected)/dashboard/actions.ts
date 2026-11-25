@@ -14,6 +14,7 @@ import {
   vehicles,
   assetTypeEnum,
   vehicleChecklists,
+  checklistTypeEnum,
   vehicleChecklistItems,
   toolkitChecklists,
   vehicleIssues,
@@ -172,6 +173,67 @@ export async function updateVehicleDriver(vehicleId: number, driverName: string)
     .update(vehicles)
     .set({ landSupportName: trimmed, updatedAt: new Date() })
     .where(eq(vehicles.id, vehicleId));
+
+  revalidatePath("/dashboard");
+}
+
+// "Park" on the Fleet Overview's on-expedition lists: marks a vehicle/trailer
+// as back even though its open Pre-Expedition checklist has no Post. Its next
+// Pre-Expedition checklist puts it back on expedition (see assetsOnExpedition).
+export async function parkFleetAsset(vehicleId: number) {
+  const session = await auth.api.getSession({ headers: await headers() });
+  if (!session) {
+    throw new Error("Not authenticated.");
+  }
+  if (!Number.isInteger(vehicleId)) {
+    throw new Error("Invalid vehicle.");
+  }
+
+  await db
+    .update(vehicles)
+    .set({ parkedAt: new Date(), updatedAt: new Date() })
+    .where(eq(vehicles.id, vehicleId));
+
+  revalidatePath("/dashboard");
+}
+
+// Staff correction of a submitted vehicle checklist's type and trip name -
+// these decide which vehicles/trailers count as "on expedition" and how Trip
+// History pairs Pre and Post checklists. Mileage and date are deliberately not
+// editable here: mileage history and the delete rollback depend on them.
+export async function updateChecklistDetails(
+  checklistId: number,
+  details: { checklistType: string; tripName: string }
+) {
+  const session = await auth.api.getSession({ headers: await headers() });
+  if (!session) {
+    throw new Error("Not authenticated.");
+  }
+  if (!Number.isInteger(checklistId)) {
+    throw new Error("Invalid checklist.");
+  }
+  if (!(checklistTypeEnum.enumValues as readonly string[]).includes(details.checklistType)) {
+    throw new Error("Choose Pre-Expedition or Post-Expedition.");
+  }
+  const tripName = details.tripName.trim();
+  if (!tripName) {
+    throw new Error("Enter the trip name.");
+  }
+  if (tripName.length > 200) {
+    throw new Error("Trip name is too long.");
+  }
+
+  const updated = await db
+    .update(vehicleChecklists)
+    .set({
+      checklistType: details.checklistType as (typeof checklistTypeEnum.enumValues)[number],
+      tripName,
+    })
+    .where(eq(vehicleChecklists.id, checklistId))
+    .returning({ id: vehicleChecklists.id });
+  if (updated.length === 0) {
+    throw new Error("Checklist not found.");
+  }
 
   revalidatePath("/dashboard");
 }

@@ -14,10 +14,14 @@ type AssetChecklistRow = {
 
 // Vehicles and trailers currently on expedition: the latest checklist they
 // appear on (a trailer appears on the checklists it was towed on) is a
-// Pre-Expedition one that hasn't been followed by a Post-Expedition one yet.
+// Pre-Expedition one that hasn't been followed by a Post-Expedition one yet,
+// and staff haven't "parked" the asset since that Pre-Expedition was submitted.
 // Same rule as openTripsByVehicle below. Returns vehicle/trailer id -> that
 // Pre-Expedition checklist (which carries the trip name and driver).
-export function assetsOnExpedition<T extends AssetChecklistRow>(rows: T[]): Map<number, T> {
+export function assetsOnExpedition<T extends AssetChecklistRow>(
+  rows: T[],
+  parkedAtById: Map<number, Date> = new Map()
+): Map<number, T> {
   const latest = new Map<number, T>();
   for (const row of rows) {
     for (const assetId of [row.vehicleId, row.trailerId]) {
@@ -26,7 +30,12 @@ export function assetsOnExpedition<T extends AssetChecklistRow>(rows: T[]): Map<
       if (!current || row.submittedAt > current.submittedAt) latest.set(assetId, row);
     }
   }
-  return new Map([...latest].filter(([, row]) => row.checklistType === "Pre-Expedition"));
+  return new Map(
+    [...latest].filter(([assetId, row]) => {
+      const parkedAt = parkedAtById.get(assetId);
+      return row.checklistType === "Pre-Expedition" && !(parkedAt && parkedAt >= row.submittedAt);
+    })
+  );
 }
 
 // At most this many trips are offered, in case a vehicle has never had a

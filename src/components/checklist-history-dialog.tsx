@@ -28,6 +28,7 @@ import { VehicleChecklistDialog } from "@/components/vehicle-checklist-dialog";
 import { ToolkitChecklistDialog } from "@/components/toolkit-checklist-dialog";
 import type { VehicleOption } from "@/components/vehicle-checklist-form";
 import { deleteChecklists } from "@/app/(protected)/dashboard/actions";
+import { EditChecklistDetails } from "@/components/edit-checklist-details";
 
 type ChecklistRow = InferSelectModel<typeof vehicleChecklists>;
 type ChecklistItemRow = InferSelectModel<typeof vehicleChecklistItems>;
@@ -123,11 +124,13 @@ function PhotoLinks({
 function VehicleChecklistEntry({
   checklist,
   trailerRegistration,
+  tripSuggestions,
   selected,
   onToggleSelect,
 }: {
   checklist: ChecklistWithItems;
   trailerRegistration: string | null;
+  tripSuggestions: string[];
   selected: boolean;
   onToggleSelect: () => void;
 }) {
@@ -170,6 +173,12 @@ function VehicleChecklistEntry({
 
       {expanded && (
         <div className="mt-3 space-y-3 text-sm">
+          <EditChecklistDetails
+            checklistId={checklist.id}
+            checklistType={checklist.checklistType}
+            tripName={checklist.tripName}
+            tripSuggestions={tripSuggestions}
+          />
           {checklist.currentLocation && (
             <p>
               <span className="text-muted-foreground">Location:</span>{" "}
@@ -371,6 +380,11 @@ export function ChecklistHistoryDialog({
     });
   }, [checklists, toolkitChecklistEntries]);
 
+  // This vehicle's trip names, offered when correcting a checklist's trip.
+  const tripSuggestions = [
+    ...new Set(checklists.map((c) => c.tripName?.trim()).filter((name): name is string => !!name)),
+  ];
+
   const filtered = merged.filter((entry) => {
     if (dateFrom && entry.date < dateFrom) return false;
     if (dateTo && entry.date > dateTo) return false;
@@ -458,6 +472,7 @@ export function ChecklistHistoryDialog({
                       ? (vehicleRegById.get(entry.checklist.trailerId) ?? null)
                       : null
                   }
+                  tripSuggestions={tripSuggestions}
                   selected={selectedKeys.includes(entryKey(entry))}
                   onToggleSelect={() => toggleSelected(entryKey(entry))}
                 />

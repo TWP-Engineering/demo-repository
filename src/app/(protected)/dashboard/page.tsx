@@ -241,11 +241,15 @@ export default async function DashboardPage() {
     0
   );
 
-  const onExpedition = assetsOnExpedition(checklists);
+  const parkedAtById = new Map(
+    fleet.filter((v) => v.parkedAt).map((v) => [v.id, v.parkedAt as Date])
+  );
+  const onExpedition = assetsOnExpedition(checklists, parkedAtById);
   const toExpeditionEntry = (asset: (typeof fleet)[number], towedBy?: boolean): OnExpeditionEntry | null => {
     const pre = onExpedition.get(asset.id);
     if (!pre) return null;
     return {
+      assetId: asset.id,
       registration: asset.registrationNumber,
       trip: pre.tripName,
       driver: pre.driverName,

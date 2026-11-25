@@ -323,6 +323,13 @@
       "when": 1795550410084,
       "tag": "0045_drop_vehicle_photos",
       "breakpoints": true
+    },
+    {
+      "idx": 46,
+      "version": "7",
+      "when": 1795595935368,
+      "tag": "0046_add_vehicle_parked_at",
+      "breakpoints": true
     }
   ]
 }

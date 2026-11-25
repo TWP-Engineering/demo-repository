@@ -92,6 +92,11 @@ export const vehicles = pgTable('vehicles', {
   // Archiving (removed from active lists/dropdowns, history preserved)
   archivedAt: timestamp('archived_at'),
 
+  // Staff marked it back from expedition ("Park") even though its latest
+  // Pre-Expedition checklist has no Post yet. A Pre-Expedition submitted after
+  // this puts it back on expedition automatically.
+  parkedAt: timestamp('parked_at'),
+
   // Timestamps
   createdAt: timestamp('created_at').defaultNow().notNull(),
   updatedAt: timestamp('updated_at').defaultNow().notNull(),
