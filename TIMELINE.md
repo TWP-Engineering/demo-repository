@@ -224,3 +224,83 @@ covering both tabs:
   email keeps it simple - no feedback-form link exists anywhere in the
   codebase yet, so it still says a team member will follow up with the form
   rather than inventing a URL.
+
+## 13. Who's Where sidebar polish (2026-11-25/26)
+
+- Moved to the left side of the Expedition Overview layout, defaults to open,
+  and is searchable (filters both the location list and the availability
+  list by name).
+- The collapse toggle moved out of the page's top toolbar and into the
+  sidebar's own header, directly above the team list, so it's a self-
+  contained panel instead of a button that controls something far away.
+- Deployed to the demo site (`twp-operations-demo.vercel.app`) via
+  `vercel deploy --prod` straight from local files, same as the original
+  decoupled demo deployment.
+
+## 14. Code cleanup and feature investigation (2026-11-26)
+
+Ran an investigation pass over the whole feature set built this cycle for
+duplication and natural next features, then implemented what it found.
+
+**Cleanup:**
+- The four alert schedulers (`contract-alerts-scheduler.ts`,
+  `review-alerts-scheduler.ts`, `expedition-email-scheduler.ts`,
+  `fleet-alerts-scheduler.ts`) were byte-for-byte identical in shape. Replaced
+  with one `createIntervalScheduler(label, task)` helper in
+  `src/lib/scheduler.ts`; each file is now a one-line call.
+- `review-alerts.ts` and `contract-alerts.ts` had an identical `daysUntil()`
+  helper and an identical "manager's email, else fall back to the mailing
+  list" block. Moved `daysUntil` into `src/lib/utils.ts` and extracted
+  `resolveManagerOrFallbackRecipients()` into `src/lib/alert-recipients.ts`.
+
+**New features:**
+- **Rescue insurance expiry alert** - new `Rescue Insurance` alert trigger
+  (enum value) and `team_members.rescue_co_alert_sent_for_expiry` dedup
+  column (migration `0052`), mirroring the work-contract reminder exactly:
+  status function (`rescue-insurance-status.ts`), email template, alert
+  checker, scheduler, cron route, and a mailing-list entry. A status badge
+  was added next to Work Contract on the Reviews profile's Documents card.
+  Deliberately did **not** add a passport-expiry alert - `passportExpiry` is
+  stored as free text, not a real date column, so a reliable due-date alert
+  isn't safely buildable without first cleaning that data.
+- **Plan tab filter chips** - Status and Priority chip rows under the search
+  box on the Plan tab, built from whatever distinct values actually exist in
+  the data (the sheet's own columns aren't a fixed enum).
+- **Expedition History card** - a team member's Reviews profile now lists
+  their past/upcoming assigned expeditions (joining `event_personnel` ->
+  `events`), with a badge showing their role on each.
+- **Double-booking banner can resolve itself** - each conflict row now has a
+  "Remove from X" button per side (admin-only, confirmation dialog), calling
+  a new `removeEventPersonnel` action that drops just that one
+  `event_personnel` row instead of requiring a full trip edit.
+
+**Not built - needs a decision first:** a real feedback-form link for the
+post-expedition email (the 5th idea from the investigation). The original
+feedback data was bulk-imported from an external Google Form whose exact
+workflow (who rates whom, one submission vs. several) isn't mirrored
+anywhere in the codebase; building a public, unauthenticated write endpoint
+without that design decided first felt like the wrong kind of guess to make.
+
+Migration `0052` was applied to the local dev DB... except local Postgres
+(port 5544) wasn't running in this session, so that one is still pending
+locally. It **was** applied to the shared Neon demo database, and the demo
+site was redeployed and smoke-tested (sign-in, Reviews list, a Reviews
+profile, and Expeditions all returned 200) afterward.
+
+## Still open
+
+- **Getting this branch to `main`**: `feature/expedition-calendar` and `dev`
+  have diverged - `dev` carries ~11 unrelated Fleet/driver-app commits this
+  branch doesn't have, and this branch has commits `dev` doesn't have. The
+  project's documented "deploy" shortcut (merge `dev` into `test`, then
+  `test` into `main`) only ever sources from the literal `dev` branch, so
+  running it as-is would promote dev's fleet/driver-app work and **not**
+  anything built on this branch. Also, that shortcut's own command
+  (`merge into <target> <source>`) isn't an actual subcommand of the
+  installed harness (`main.py --help` lists only `promotion`, `pr`, `sync`,
+  etc. - no `merge`), so it's unclear whether that part of CLAUDE.md is
+  stale. Needs a decision: merge this branch into `dev` first and then run
+  the real `promotion create` flow, or something else.
+- The post-expedition feedback-form link (see above).
+- The 5 fictional demo team members and demo admin/manager accounts still
+  need to come out before this goes live for real.
