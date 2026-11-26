@@ -287,20 +287,116 @@ locally. It **was** applied to the shared Neon demo database, and the demo
 site was redeployed and smoke-tested (sign-in, Reviews list, a Reviews
 profile, and Expeditions all returned 200) afterward.
 
-## Still open
+## 15. Merged feature/expedition-calendar into dev (2026-11-26)
 
-- **Getting this branch to `main`**: `feature/expedition-calendar` and `dev`
-  have diverged - `dev` carries ~11 unrelated Fleet/driver-app commits this
-  branch doesn't have, and this branch has commits `dev` doesn't have. The
-  project's documented "deploy" shortcut (merge `dev` into `test`, then
-  `test` into `main`) only ever sources from the literal `dev` branch, so
-  running it as-is would promote dev's fleet/driver-app work and **not**
-  anything built on this branch. Also, that shortcut's own command
-  (`merge into <target> <source>`) isn't an actual subcommand of the
-  installed harness (`main.py --help` lists only `promotion`, `pr`, `sync`,
-  etc. - no `merge`), so it's unclear whether that part of CLAUDE.md is
-  stale. Needs a decision: merge this branch into `dev` first and then run
-  the real `promotion create` flow, or something else.
-- The post-expedition feedback-form link (see above).
-- The 5 fictional demo team members and demo admin/manager accounts still
-  need to come out before this goes live for real.
+Resolved the branch-divergence problem flagged above. On `dev`:
+
+- `git merge feature/expedition-calendar --no-edit`. Conflicts were all in
+  the migration history: both branches had independently added their own
+  migrations numbered 0043-0046 (dev: checklist client-submission id, driver
+  app submissions, dropped vehicle photos, vehicle parked-at; feature branch:
+  the entire events/reviews schema foundation). Kept dev's 0043-0046 files
+  as-is (its real, continuously-applied lineage), discarded the feature
+  branch's same-numbered and later (0047-0052) migration files and
+  snapshots entirely, then ran `drizzle-kit generate` fresh against the
+  merged `schema.ts` - produced one consolidated migration
+  (`0047_square_mister_fear.sql`) with every CREATE TABLE/ALTER TABLE the
+  feature branch needed, pure-additive (no drops). `env/server.ts` and
+  `proxy.ts` had small real conflicts (each branch added its own env var /
+  matcher exclusion) - merged by hand to keep both.
+- Verified before pushing: full typecheck, lint, and `next build` all clean
+  on the merged tree (both branches' routes present:
+  driver-app/checklists/fleet alongside expedition/reviews/rescue-insurance).
+- Pushed to `origin/dev` (`5cb4ad1`).
+- **Did not promote to `test`/`main`.** Ran
+  `promotion create test --no-pr`; the harness itself printed a hard stop
+  demanding an explicit "Are you sure you want to promote dev directly into
+  test without a pull request?" confirmation before it would accept
+  `--force`. Asked the user that exact question - they said no for now.
+  `test`/`main` are therefore still exactly where they were; only `dev`
+  moved. Revisit when ready to actually promote.
+
+## 16. 2027 expedition + team roster import (2026-11-26)
+
+User provided a new "TWP Expedition Calendar 2027 - 2027 Expeditions Plan"
+CSV export (Downloads folder) with a noticeably different column layout than
+2026's sheet - no real expedition codes yet (that column actually holds a
+YES/NO/MAYBE confirmation flag), a single combined "Prioroty" column instead
+of separate Status/Priority Ranking, and none of the extra descriptive
+columns (seasonality, water reliability, feasible/optimal period, river
+habitat, wildlife rating, justification, strategic reason).
+
+Asked and confirmed before touching anything: target was the demo site only
+(local Postgres wasn't reachable this session; no access to the real
+test/main database either way), and 2026 should stay - 2027 added alongside
+it, not replacing it.
+
+- Found `syncExpeditionsFromRows` (used by both the live Google Sheets sync
+  and the 2026 CSV importer) does a full "delete whatever's missing"
+  replace - feeding it 2027-only rows would have deleted all 46 2026
+  expeditions. Refactored `expedition-sync.ts`: extracted the per-row
+  upsert into a shared helper, and added `upsertExpeditionsFromRows` (same
+  upsert, no deletion step) for importing a row source that only ever
+  covers part of the table.
+- Wrote `scripts/import-expeditions-2027-csv.ts` with its own column
+  mapping for the 2027 layout, using a `2027_row_N` sourceRowKey prefix
+  (can't collide with 2026's `row_N` keys) and the new additive upsert.
+  Imported 48 of 58 rows (10 skipped - no dates yet, e.g. Cuando, Kwango
+  DRC, Odzi, the still-"NO"/recce-pending trips).
+- Wrote `scripts/clear-fake-demo-team-members.ts` and ran it first - deleted
+  the 5 fictional demo profiles (Alex Carter, Priya Shah, Jordan Lee, Maria
+  Santos, Ben Okafor), cascading away their fake reviews/plans/feedback.
+- Ran the existing `seed-team-from-imports.ts` to derive a real roster from
+  both years' combined personnel names: **135 team members**, all 607
+  `event_personnel` rows backfilled with a `team_member_id`. Demo DB now
+  has 94 expedition events total (46 2026 + 48 2027).
+- Note on data quality: the derivation is a naive "last word = surname"
+  split of free text, so a handful of entries aren't real individuals -
+  `"Angolan Captains"`, `"2 x DNPW rep"`, `"Afrisos"` (reads like an org),
+  and likely-duplicates from inconsistent spelling across rows (e.g.
+  `"Alfredo"` vs `"Alfredo Angola"`). Last cycle's 2026 roster got cleaned
+  up by cross-referencing a real Google Drive access list - no equivalent
+  source was available this session, so this was left as-is rather than
+  guess who's real. [CHECK] before relying on the roster for anything
+  beyond demoing.
+- Side effect: `manager@demo.local`'s login still exists (better-auth user
+  record untouched) but no longer resolves to any team member, since it was
+  keyed to the now-deleted fake "Ben Okafor" row - it'll show no
+  manager-scoped access until re-pointed at a real imported name.
+- Code (the sync refactor + both new scripts) typechecked, linted, and
+  built clean; committed and pushed to `dev` (`359aace`). Did not redeploy
+  the demo site for this - nothing in the running app's code changed, only
+  one-off scripts not invoked by it; the data itself was already live via
+  direct DB writes.
+
+## 17. Vercel/GitHub repo migration - blocked on access (2026-11-26)
+
+User wants the demo Vercel project (`twp-operations-demo`) to stop deploying
+from a local clone of Johan's repo and instead auto-deploy via a proper Git
+connection to their own org's repo,
+`https://github.com/TWP-Engineering/demo-repository` (private), making this
+same working directory the new primary working copy (origin repointed,
+Johan's repo no longer tracked here).
+
+- Confirmed current state: `twp-operations-demo` has no Git connection at
+  all today (`vercel git` shows only `connect`/`disconnect` available) -
+  every deploy so far has been a manual `vercel deploy` from local files.
+- `git ls-remote` against the new repo returned "Repository not found" -
+  GitHub's standard indistinguishable response for "doesn't exist" vs.
+  "exists but you can't see it." Checked which identity is cached here via
+  `git credential fill`: **`william-vj-sousa`** (the same account already
+  pushing to Johan's repo this whole session). User confirmed this is their
+  personal account, not their work one, and it doesn't yet have access to
+  the new org repo - they're going to re-login (presumably switching which
+  GitHub identity this machine's Git Credential Manager has cached, or
+  accepting a pending org invite) to fix that.
+- **Next steps once access is confirmed** (re-run `git ls-remote` to check):
+  1. Point this folder's `origin` at `TWP-Engineering/demo-repository`,
+     replacing Johan's repo.
+  2. Push all local branches (`main`, `dev`, `test`,
+     `feature/expedition-calendar`) so none of this history is lost.
+  3. `vercel git connect` the `twp-operations-demo` project to the new repo,
+     switching from manual `vercel deploy` to auto-deploy-on-push.
+- `gh` CLI isn't installed on this machine, so repo/org access changes need
+  to happen on github.com directly (or install `gh` and run
+  `gh auth login`), not from here.
