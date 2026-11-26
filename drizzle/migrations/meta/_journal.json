@@ -330,6 +330,13 @@
       "when": 1795595935368,
       "tag": "0046_add_vehicle_parked_at",
       "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1795670720886,
+      "tag": "0047_square_mister_fear",
+      "breakpoints": true
     }
   ]
 }

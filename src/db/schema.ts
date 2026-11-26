@@ -1,4 +1,4 @@
-import { pgTable, serial, varchar, integer, timestamp, date, text, boolean, pgEnum, uniqueIndex } from "drizzle-orm/pg-core";
+import { pgTable, serial, varchar, integer, timestamp, date, text, boolean, pgEnum, uniqueIndex, type AnyPgColumn } from "drizzle-orm/pg-core";
 import { relations } from "drizzle-orm";
 
 // Enums for standardized fields
@@ -17,7 +17,7 @@ export const checklistTypeEnum = pgEnum('checklist_type', ['Pre-Expedition', 'Po
 export const serviceInvoiceTypeEnum = pgEnum('service_invoice_type', ['Service', 'Repair']);
 export const rescueCoPlanEnum = pgEnum('rescue_co_plan', ['All Africa', 'Southern Africa', 'East Africa', 'Kenya']);
 export const rescueCoDurationEnum = pgEnum('rescue_co_duration', ['Annual', 'Short Term']);
-export const alertTriggerEnum = pgEnum('alert_trigger', ['Checklists', 'Issues', 'License Discs', 'Service Due']);
+export const alertTriggerEnum = pgEnum('alert_trigger', ['Checklists', 'Issues', 'License Discs', 'Service Due', 'Performance Reviews', 'Work Contracts', 'Rescue Insurance']);
 export const issueSeverityEnum = pgEnum('issue_severity', ['Minor', 'Major']);
 export type AlertTrigger = (typeof alertTriggerEnum.enumValues)[number];
 
@@ -347,6 +347,33 @@ export const teamMembers = pgTable('team_members', {
   // last day of the due month).
   wildmedixRefresherDueDate: date('wildmedix_refresher_due_date'),
 
+  // Performance review cadence override, in months. Null means "use the
+  // default" (see REVIEW_CADENCE_MONTHS_DEFAULT in review-status.ts).
+  reviewCadenceMonths: integer('review_cadence_months'),
+
+  // Dedup guard for review-reminder emails (see review-alerts.ts) - stores
+  // the due date a reminder was already sent for, same pattern as
+  // vehicles.licenseDiscAlertSentForExpiry. Logging a new review moves the
+  // due date forward, naturally re-arming the next reminder.
+  reviewAlertSentForDueDate: date('review_alert_sent_for_due_date'),
+
+  // Same dedup pattern as reviewAlertSentForDueDate, for the work contract
+  // renewal reminder (see contract-alerts.ts) - re-signing the contract
+  // moves the renewal date forward, naturally re-arming the next reminder.
+  contractAlertSentForDueDate: date('contract_alert_sent_for_due_date'),
+
+  // Same dedup pattern, for the Rescue.co insurance expiry reminder (see
+  // rescue-insurance-alerts.ts) - renewing the policy moves the expiry
+  // forward, naturally re-arming the next reminder.
+  rescueCoAlertSentForExpiry: date('rescue_co_alert_sent_for_expiry'),
+
+  // This person's performance manager, for scoped Reviews access: a logged-in
+  // user whose own team_members.email matches their login email sees only
+  // the people where managerId points back to their own row (see
+  // src/lib/reviewer-scope.ts). Null means nobody has scoped access to them
+  // yet beyond full admins.
+  managerId: integer('manager_id').references((): AnyPgColumn => teamMembers.id, { onDelete: 'set null' }),
+
   createdAt: timestamp('created_at').defaultNow().notNull(),
   updatedAt: timestamp('updated_at').defaultNow().notNull(),
 });
@@ -409,4 +436,13 @@ export const serviceLogsRelations = relations(serviceLogs, ({ one }) => ({
     fields: [serviceLogs.vehicleId],
     references: [vehicles.id],
   }),
+}));
+
+export const teamMembersRelations = relations(teamMembers, ({ one, many }) => ({
+  manager: one(teamMembers, {
+    fields: [teamMembers.managerId],
+    references: [teamMembers.id],
+    relationName: 'manager',
+  }),
+  reports: many(teamMembers, { relationName: 'manager' }),
 }));

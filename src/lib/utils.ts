@@ -29,3 +29,10 @@ export function formatMonthYear(value: string | null | undefined): string {
   const year = parsed.getFullYear()
   return `${month} ${year}`
 }
+
+// Days remaining until a date-only string ("YYYY-MM-DD"), rounded up - used
+// by the renewal/review alert checks to report "N days from now".
+export function daysUntil(dateStr: string): number {
+  const diffMs = new Date(dateStr).getTime() - Date.now()
+  return Math.ceil(diffMs / (1000 * 60 * 60 * 24))
+}

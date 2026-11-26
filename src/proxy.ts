@@ -13,6 +13,8 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    "/((?!$|checklist|driverinterface|reset-password|api/auth|api/cron|api/public-documents|api/checklists|api/driver-app|sw\\.js|twp-safari-checklist\\.pdf|manifest.webmanifest|_next/static|_next/image|favicon.ico|.*\\.(?:png|jpg|jpeg|gif|svg|webp|ico)$).*)",
+    // TEMPORARY: calendar-preview added for local-only preview, remove before
+    // this feature is ready to share (see src/app/calendar-preview/page.tsx).
+    "/((?!$|checklist|driverinterface|reset-password|calendar-preview|api/auth|api/cron|api/public-documents|api/checklists|api/driver-app|sw\\.js|twp-safari-checklist\\.pdf|manifest.webmanifest|_next/static|_next/image|favicon.ico|.*\\.(?:png|jpg|jpeg|gif|svg|webp|ico)$).*)",
   ],
 };

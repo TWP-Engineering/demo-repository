@@ -6,6 +6,7 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import { ChangePasswordDialog } from "@/components/change-password-dialog";
 import { TeamDialog } from "@/components/team-dialog";
 import { AppSidebar } from "@/components/app-sidebar";
+import { getReviewerScope } from "@/lib/reviewer-scope";
 
 export default async function ProtectedLayout({
   children,
@@ -19,6 +20,8 @@ export default async function ProtectedLayout({
   }
 
   const isAdmin = session.user.role === "admin";
+  const scope = isAdmin ? null : await getReviewerScope(session);
+  const isManager = scope?.kind === "manager";
 
   const teamMembers = isAdmin
     ? (
@@ -31,7 +34,7 @@ export default async function ProtectedLayout({
 
   return (
     <div className="flex min-h-screen">
-      <AppSidebar />
+      <AppSidebar isAdmin={isAdmin} isManager={isManager} />
       <div className="flex min-w-0 flex-1 flex-col">
         <div className="flex items-center justify-end gap-3 border-b px-6 py-3 md:px-10">
           <span className="text-muted-foreground text-sm">
