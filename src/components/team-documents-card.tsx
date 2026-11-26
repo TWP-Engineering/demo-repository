@@ -20,6 +20,7 @@ import { Badge } from "@/components/ui/badge";
 import { formatDisplayDate } from "@/lib/utils";
 import { uploadTeamMemberDocument, deleteTeamMemberDocument } from "@/app/(protected)/reviews/actions";
 import { contractStatus, contractStatusBadgeClassName } from "@/lib/contract-status";
+import { rescueInsuranceStatus, rescueInsuranceStatusBadgeClassName } from "@/lib/rescue-insurance-status";
 
 const DOCUMENT_TYPES = ["Performance Review", "SOP", "Health & Safety Policy", "Other"] as const;
 type DocumentType = (typeof DOCUMENT_TYPES)[number];
@@ -38,20 +39,29 @@ export function TeamDocumentsCard({
   teamMemberId,
   documents,
   workContractSignedDate,
+  rescueCoExpiryDate,
 }: {
   teamMemberId: number;
   documents: TeamMemberDocument[];
   workContractSignedDate: string | null;
+  rescueCoExpiryDate: string | null;
 }) {
   const status = contractStatus(workContractSignedDate);
+  const insuranceStatus = rescueInsuranceStatus(rescueCoExpiryDate);
 
   return (
     <Card className="space-y-3 p-4">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="font-medium">Documents</h2>
-        <div className="flex items-center gap-2 text-sm">
-          <span className="text-muted-foreground">Work Contract:</span>
-          <Badge className={contractStatusBadgeClassName(status)}>{status}</Badge>
+        <div className="flex flex-wrap items-center gap-3 text-sm">
+          <div className="flex items-center gap-2">
+            <span className="text-muted-foreground">Work Contract:</span>
+            <Badge className={contractStatusBadgeClassName(status)}>{status}</Badge>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="text-muted-foreground">Rescue Insurance:</span>
+            <Badge className={rescueInsuranceStatusBadgeClassName(insuranceStatus)}>{insuranceStatus}</Badge>
+          </div>
         </div>
       </div>
       {documents.length === 0 ? (

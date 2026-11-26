@@ -2,10 +2,11 @@ import { headers } from "next/headers";
 import { redirect, notFound } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
-import { eq, desc, asc } from "drizzle-orm";
+import { eq, and, desc, asc } from "drizzle-orm";
 import { auth } from "@/lib/auth";
 import { db } from "@/db";
 import { teamMembers } from "@/db/schema";
+import { events, eventPersonnel } from "@/db/expeditions-schema";
 import { reviews, developmentPlans, teamMemberDocuments, expeditionFeedback } from "@/db/reviews-schema";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
@@ -16,6 +17,7 @@ import { getReviewerScope, canAccessTeamMember } from "@/lib/reviewer-scope";
 import { AddReviewForm, AddDevelopmentPlanForm } from "@/components/review-forms";
 import { TeamDocumentsCard } from "@/components/team-documents-card";
 import { ExpeditionFeedbackCard } from "@/components/expedition-feedback-card";
+import { ExpeditionHistoryCard } from "@/components/expedition-history-card";
 import { AiSummaryCard } from "@/components/ai-summary-card";
 import { ManagerAssignment } from "@/components/manager-assignment";
 
@@ -32,7 +34,7 @@ export default async function TeamMemberProfilePage({ params }: { params: Promis
   const [member] = await db.select().from(teamMembers).where(eq(teamMembers.id, memberId));
   if (!member) notFound();
 
-  const [memberReviews, memberPlans, memberDocuments, memberFeedback, manager, allMembers] = await Promise.all([
+  const [memberReviews, memberPlans, memberDocuments, memberFeedback, memberExpeditions, manager, allMembers] = await Promise.all([
     db.query.reviews.findMany({
       where: eq(reviews.teamMemberId, memberId),
       orderBy: desc(reviews.reviewDate),
@@ -53,6 +55,21 @@ export default async function TeamMemberProfilePage({ params }: { params: Promis
       .from(expeditionFeedback)
       .where(eq(expeditionFeedback.teamMemberId, memberId))
       .orderBy(desc(expeditionFeedback.submittedAt)),
+    db
+      .select({
+        id: events.id,
+        title: events.title,
+        code: events.code,
+        river: events.river,
+        basin: events.basin,
+        startDate: events.startDate,
+        endDate: events.endDate,
+        role: eventPersonnel.role,
+      })
+      .from(eventPersonnel)
+      .innerJoin(events, eq(eventPersonnel.eventId, events.id))
+      .where(and(eq(eventPersonnel.teamMemberId, memberId), eq(events.type, "Expedition")))
+      .orderBy(desc(events.startDate)),
     member.managerId
       ? db.select().from(teamMembers).where(eq(teamMembers.id, member.managerId)).then((rows) => rows[0] ?? null)
       : Promise.resolve(null),
@@ -163,6 +180,7 @@ export default async function TeamMemberProfilePage({ params }: { params: Promis
           uploadedAt: d.uploadedAt.toISOString().slice(0, 10),
         }))}
         workContractSignedDate={member.workContractSignedDate}
+        rescueCoExpiryDate={member.rescueCoExpiryDate}
       />
 
       <ExpeditionFeedbackCard
@@ -176,6 +194,8 @@ export default async function TeamMemberProfilePage({ params }: { params: Promis
           submittedAt: f.submittedAt.toISOString().slice(0, 10),
         }))}
       />
+
+      <ExpeditionHistoryCard entries={memberExpeditions} />
     </div>
   );
 }

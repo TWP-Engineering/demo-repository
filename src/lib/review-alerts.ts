@@ -6,15 +6,10 @@ import { teamMembers } from "@/db/schema";
 import { reviews } from "@/db/reviews-schema";
 import { sendEmail } from "@/emails/server";
 import { serverEnv } from "@/env/server";
-import { getAlertRecipients } from "@/lib/alert-recipients";
-import { formatDisplayDate } from "@/lib/utils";
+import { getAlertRecipients, resolveManagerOrFallbackRecipients } from "@/lib/alert-recipients";
+import { daysUntil, formatDisplayDate } from "@/lib/utils";
 import { nextReviewDue, reviewStatus } from "@/lib/review-status";
 import { ReviewReminderEmail } from "@/emails/templates/review-reminder-email";
-
-function daysUntil(dateStr: string): number {
-  const diffMs = new Date(dateStr).getTime() - Date.now();
-  return Math.ceil(diffMs / (1000 * 60 * 60 * 24));
-}
 
 export async function checkAndSendReviewAlerts() {
   const members = await db.select().from(teamMembers);
@@ -37,11 +32,7 @@ export async function checkAndSendReviewAlerts() {
     if (status !== "Due soon" && status !== "Overdue") continue;
     if (member.reviewAlertSentForDueDate === due) continue;
 
-    let recipients = fallbackRecipients;
-    if (member.managerId) {
-      const [manager] = await db.select({ email: teamMembers.email }).from(teamMembers).where(eq(teamMembers.id, member.managerId));
-      if (manager?.email) recipients = [manager.email];
-    }
+    const recipients = await resolveManagerOrFallbackRecipients(member.managerId, fallbackRecipients);
     if (recipients.length === 0) continue;
 
     try {

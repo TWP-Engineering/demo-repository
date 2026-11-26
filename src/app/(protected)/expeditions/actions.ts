@@ -2,7 +2,7 @@
 
 import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
-import { eq } from "drizzle-orm";
+import { eq, and } from "drizzle-orm";
 import { auth } from "@/lib/auth";
 import { db } from "@/db";
 import { events, eventPersonnel, eventTypeEnum } from "@/db/expeditions-schema";
@@ -250,6 +250,27 @@ export async function deleteExpedition(formData: FormData) {
   }
 
   await db.delete(events).where(eq(events.id, id));
+
+  revalidatePath("/expeditions");
+}
+
+// Pulls one person off one event, without touching the rest of its
+// roster - used from the double-booking conflict banner, where re-opening
+// the full Edit dialog just to drop one name is more friction than the fix
+// warrants. eventPersonnel has no own id exposed to the client; (eventId,
+// role) is unique per event (see expeditions-schema.ts) and is what the
+// conflict banner already has on hand.
+export async function removeEventPersonnel(formData: FormData) {
+  await requireAdmin();
+
+  const eventIdRaw = formData.get("eventId");
+  const eventId = typeof eventIdRaw === "string" ? Number(eventIdRaw) : NaN;
+  if (!Number.isInteger(eventId)) {
+    throw new Error("Missing event id.");
+  }
+  const role = requiredString(formData, "role", "the role");
+
+  await db.delete(eventPersonnel).where(and(eq(eventPersonnel.eventId, eventId), eq(eventPersonnel.role, role)));
 
   revalidatePath("/expeditions");
 }

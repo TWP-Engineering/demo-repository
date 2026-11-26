@@ -5,7 +5,7 @@ import { ChevronDown, ChevronRight } from "lucide-react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { formatDisplayDate } from "@/lib/utils";
+import { cn, formatDisplayDate } from "@/lib/utils";
 import type { CalendarEvent } from "@/components/expedition-calendar";
 import { EditExpeditionDialog } from "@/components/edit-expedition-dialog";
 import { DeleteExpeditionButton } from "@/components/delete-expedition-button";
@@ -89,11 +89,27 @@ export function ExpeditionPlanTable({ events, isAdmin }: { events: CalendarEvent
   const [sortMode, setSortMode] = useState<SortMode>("date");
   const [search, setSearch] = useState("");
   const [expandedId, setExpandedId] = useState<number | null>(null);
+  const [statusFilter, setStatusFilter] = useState<string | null>(null);
+  const [priorityFilter, setPriorityFilter] = useState<string | null>(null);
+
+  const statusOptions = useMemo(
+    () => Array.from(new Set(events.map((e) => e.status).filter((v): v is string => Boolean(v)))).sort(),
+    [events]
+  );
+  const priorityOptions = useMemo(
+    () => Array.from(new Set(events.map((e) => e.priorityRanking).filter((v): v is string => Boolean(v)))).sort(),
+    [events]
+  );
 
   const sorted = useMemo(() => {
-    const filtered = events.filter((e) => matchesSearch(e, search));
+    const filtered = events.filter(
+      (e) =>
+        matchesSearch(e, search) &&
+        (statusFilter === null || e.status === statusFilter) &&
+        (priorityFilter === null || e.priorityRanking === priorityFilter)
+    );
     return sortEvents(filtered, sortMode);
-  }, [events, search, sortMode]);
+  }, [events, search, sortMode, statusFilter, priorityFilter]);
 
   return (
     <div className="space-y-3">
@@ -110,6 +126,17 @@ export function ExpeditionPlanTable({ events, isAdmin }: { events: CalendarEvent
           <option value="expedition">Sort: Expedition</option>
         </select>
       </div>
+
+      {(statusOptions.length > 0 || priorityOptions.length > 0) && (
+        <div className="flex flex-wrap items-center gap-2">
+          {statusOptions.length > 0 && (
+            <FilterChipGroup label="Status" options={statusOptions} selected={statusFilter} onChange={setStatusFilter} />
+          )}
+          {priorityOptions.length > 0 && (
+            <FilterChipGroup label="Priority" options={priorityOptions} selected={priorityFilter} onChange={setPriorityFilter} />
+          )}
+        </div>
+      )}
 
       <Table>
         <TableHeader>
@@ -189,6 +216,40 @@ export function ExpeditionPlanTable({ events, isAdmin }: { events: CalendarEvent
           )}
         </TableBody>
       </Table>
+    </div>
+  );
+}
+
+function FilterChipGroup({
+  label,
+  options,
+  selected,
+  onChange,
+}: {
+  label: string;
+  options: string[];
+  selected: string | null;
+  onChange: (value: string | null) => void;
+}) {
+  return (
+    <div className="flex flex-wrap items-center gap-1.5">
+      <span className="text-muted-foreground text-xs">{label}:</span>
+      {options.map((option) => {
+        const active = selected === option;
+        return (
+          <button
+            key={option}
+            type="button"
+            onClick={() => onChange(active ? null : option)}
+            className={cn(
+              "rounded-full border px-2.5 py-0.5 text-xs transition-colors",
+              active ? "border-primary bg-primary text-primary-foreground" : "hover:bg-accent"
+            )}
+          >
+            {option}
+          </button>
+        );
+      })}
     </div>
   );
 }

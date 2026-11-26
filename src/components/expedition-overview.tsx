@@ -1,15 +1,14 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { TriangleAlert, ChevronDown, Download } from "lucide-react";
+import { Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { ExpeditionCalendar, type CalendarEvent } from "@/components/expedition-calendar";
 import { ExpeditionPlanTable } from "@/components/expedition-plan-table";
 import { AddEventDialog } from "@/components/add-event-dialog";
 import { TeamLocationsSidebar } from "@/components/team-locations-sidebar";
+import { DoubleBookingBanner } from "@/components/double-booking-banner";
 import { findDoubleBookings } from "@/lib/expedition-conflicts";
-import { formatDisplayDate } from "@/lib/utils";
 
 export function ExpeditionOverview({
   events,
@@ -45,29 +44,7 @@ export function ExpeditionOverview({
         </div>
       </div>
 
-      {conflicts.length > 0 && (
-        <Card className="border-destructive/40 bg-destructive/10 p-3">
-          <details className="group">
-            <summary className="flex cursor-pointer list-none items-center justify-between gap-2 text-sm font-medium">
-              <span className="flex items-center gap-2">
-                <TriangleAlert className="text-destructive size-4" />
-                {conflicts.length} double-booking{conflicts.length === 1 ? "" : "s"} detected
-              </span>
-              <ChevronDown className="size-4 transition-transform group-open:rotate-180" />
-            </summary>
-            <ul className="mt-2 space-y-1 text-xs">
-              {conflicts.map((c, i) => (
-                <li key={i}>
-                  <span className="font-medium">{c.personName}</span> is on both{" "}
-                  <span className="font-medium">{c.eventA.title}</span> ({formatDisplayDate(c.eventA.startDate)} –{" "}
-                  {formatDisplayDate(c.eventA.endDate)}) and <span className="font-medium">{c.eventB.title}</span> (
-                  {formatDisplayDate(c.eventB.startDate)} – {formatDisplayDate(c.eventB.endDate)})
-                </li>
-              ))}
-            </ul>
-          </details>
-        </Card>
-      )}
+      <DoubleBookingBanner conflicts={conflicts} isAdmin={isAdmin} />
 
       <div className="flex items-start gap-4">
         <TeamLocationsSidebar events={events} members={teamMembers} />

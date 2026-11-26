@@ -17,7 +17,7 @@ export const checklistTypeEnum = pgEnum('checklist_type', ['Pre-Expedition', 'Po
 export const serviceInvoiceTypeEnum = pgEnum('service_invoice_type', ['Service', 'Repair']);
 export const rescueCoPlanEnum = pgEnum('rescue_co_plan', ['All Africa', 'Southern Africa', 'East Africa', 'Kenya']);
 export const rescueCoDurationEnum = pgEnum('rescue_co_duration', ['Annual', 'Short Term']);
-export const alertTriggerEnum = pgEnum('alert_trigger', ['Checklists', 'Issues', 'License Discs', 'Service Due', 'Performance Reviews', 'Work Contracts']);
+export const alertTriggerEnum = pgEnum('alert_trigger', ['Checklists', 'Issues', 'License Discs', 'Service Due', 'Performance Reviews', 'Work Contracts', 'Rescue Insurance']);
 export const issueSeverityEnum = pgEnum('issue_severity', ['Minor', 'Major']);
 export type AlertTrigger = (typeof alertTriggerEnum.enumValues)[number];
 
@@ -346,6 +346,11 @@ export const teamMembers = pgTable('team_members', {
   // renewal reminder (see contract-alerts.ts) - re-signing the contract
   // moves the renewal date forward, naturally re-arming the next reminder.
   contractAlertSentForDueDate: date('contract_alert_sent_for_due_date'),
+
+  // Same dedup pattern, for the Rescue.co insurance expiry reminder (see
+  // rescue-insurance-alerts.ts) - renewing the policy moves the expiry
+  // forward, naturally re-arming the next reminder.
+  rescueCoAlertSentForExpiry: date('rescue_co_alert_sent_for_expiry'),
 
   // This person's performance manager, for scoped Reviews access: a logged-in
   // user whose own team_members.email matches their login email sees only

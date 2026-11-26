@@ -2,8 +2,8 @@ import type { CalendarEvent } from "@/components/expedition-calendar";
 
 export type DoubleBooking = {
   personName: string;
-  eventA: { id: number; title: string; startDate: string; endDate: string };
-  eventB: { id: number; title: string; startDate: string; endDate: string };
+  eventA: { id: number; title: string; startDate: string; endDate: string; role: string };
+  eventB: { id: number; title: string; startDate: string; endDate: string; role: string };
 };
 
 function datesOverlap(aStart: string, aEnd: string, bStart: string, bEnd: string): boolean {
@@ -33,8 +33,8 @@ export function findDoubleBookings(events: CalendarEvent[]): DoubleBooking[] {
 
           conflicts.push({
             personName: pa.rawName,
-            eventA: { id: a.id, title: a.title, startDate: a.startDate, endDate: a.endDate },
-            eventB: { id: b.id, title: b.title, startDate: b.startDate, endDate: b.endDate },
+            eventA: { id: a.id, title: a.title, startDate: a.startDate, endDate: a.endDate, role: pa.role },
+            eventB: { id: b.id, title: b.title, startDate: b.startDate, endDate: b.endDate, role: pb.role },
           });
         }
       }
