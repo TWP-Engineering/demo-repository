@@ -12,6 +12,38 @@ const d = (offsetMonths: number, day: number) => {
   return date.toISOString().slice(0, 10);
 };
 
+// The sheet-mirrored fields beyond the core ones - irrelevant to this
+// sample page, so every sample event gets the same empty defaults.
+const EXTRA_FIELDS_DEFAULT = {
+  category: null,
+  country: null,
+  status: null,
+  priorityRanking: null,
+  estimatedDistance: null,
+  typicalSeasonality: null,
+  waterReliability: null,
+  feasiblePeriod: null,
+  optimalPeriod: null,
+  riverHabitat: null,
+  watercraft: null,
+  wildlifeRating: null,
+  maxAllocatedDays: null,
+  permitsPermissions: null,
+  prepPackDays: null,
+  riverJustification: null,
+  strategicReason: null,
+  riverRecceDocuments: null,
+  storytellingImportance: null,
+  sendAutomatedEmails: false,
+  preExpeditionEmailSentAt: null,
+  postExpeditionEmailSentAt: null,
+} as const;
+
+const SAMPLE_TEAM_MEMBERS = [
+  { id: 1, name: "Sample", surname: "Lead" },
+  { id: 2, name: "Sample", surname: "Researcher" },
+];
+
 const SAMPLE_EVENTS: CalendarEvent[] = [
   {
     id: 1,
@@ -23,12 +55,14 @@ const SAMPLE_EVENTS: CalendarEvent[] = [
     code: "VAAL26",
     basin: "Orange-Senqu",
     river: "Vaal",
+    color: null,
     relatedEventId: null,
     personnel: [
       { role: "Expedition Lead", rawName: "Sample Lead" },
       { role: "Research Lead", rawName: "Sample Researcher" },
       { role: "Captain/CM 1", rawName: "Sample Captain" },
     ],
+    ...EXTRA_FIELDS_DEFAULT,
   },
   {
     id: 2,
@@ -40,8 +74,10 @@ const SAMPLE_EVENTS: CalendarEvent[] = [
     code: null,
     basin: null,
     river: null,
+    color: null,
     relatedEventId: 1,
     personnel: [{ role: "Land Support Lead", rawName: "Sample Support" }],
+    ...EXTRA_FIELDS_DEFAULT,
   },
   {
     id: 3,
@@ -53,8 +89,10 @@ const SAMPLE_EVENTS: CalendarEvent[] = [
     code: "ZAMB26",
     basin: "Zambezi",
     river: "Zambezi",
+    color: null,
     relatedEventId: null,
     personnel: [{ role: "Expedition Lead", rawName: "Sample Lead 2" }],
+    ...EXTRA_FIELDS_DEFAULT,
   },
   {
     id: 4,
@@ -66,8 +104,10 @@ const SAMPLE_EVENTS: CalendarEvent[] = [
     code: null,
     basin: null,
     river: null,
+    color: null,
     relatedEventId: null,
     personnel: [],
+    ...EXTRA_FIELDS_DEFAULT,
   },
 ];
 
@@ -78,7 +118,7 @@ export default function CalendarPreviewPage() {
         <h1 className="text-2xl font-semibold tracking-tight">Expedition Overview (Preview)</h1>
         <p className="text-muted-foreground text-sm">Sample data only - not connected to the real database.</p>
       </div>
-      <ExpeditionOverview events={SAMPLE_EVENTS} />
+      <ExpeditionOverview events={SAMPLE_EVENTS} isAdmin teamMembers={SAMPLE_TEAM_MEMBERS} />
     </div>
   );
 }

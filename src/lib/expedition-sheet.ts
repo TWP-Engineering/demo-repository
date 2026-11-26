@@ -9,8 +9,27 @@ const PLAN_COLUMNS = {
   BASIN: 1,
   RIVER: 2,
   EXPEDITION_CODE: 3,
+  CATEGORY: 4,
+  COUNTRY: 5,
+  STATUS: 6,
+  PRIORITY_RANKING: 7,
+  ESTIMATED_DISTANCE: 8,
+  TYPICAL_SEASONALITY: 9,
+  WATER_RELIABILITY: 10,
+  FEASIBLE_PERIOD: 11,
+  OPTIMAL_PERIOD: 12,
+  RIVER_HABITAT: 13,
+  WATERCRAFT: 14,
+  WILDLIFE_RATING: 15,
+  MAX_ALLOCATED_DAYS: 16,
+  PERMITS_PERMISSIONS: 17,
+  PREP_PACK_DAYS: 18,
   EXPEDITION_START: 19,
   EXPEDITION_END: 20,
+  RIVER_JUSTIFICATION: 21,
+  STRATEGIC_REASON: 22,
+  RIVER_RECCE_DOCUMENTS: 23,
+  STORYTELLING_IMPORTANCE: 44,
 } as const;
 
 const PERSONNEL_COLUMNS: Array<[number, string]> = [
@@ -21,7 +40,7 @@ const PERSONNEL_COLUMNS: Array<[number, string]> = [
   [41, "Storyteller 1"], [42, "Storyteller 2"], [43, "Storyteller 3"],
 ];
 
-const LAST_COLUMN_LETTER = "AQ"; // column 43, the last personnel column above
+const LAST_COLUMN_LETTER = "AR"; // column 44 (Storytelling Importance), the last column read above
 
 export type PlanRow = {
   sourceRowKey: string;
@@ -31,10 +50,44 @@ export type PlanRow = {
   startDate: string; // YYYY-MM-DD
   endDate: string;
   personnel: Array<{ role: string; name: string }>;
+
+  // Rest of the sheet's columns - kept as free text (the sheet itself isn't
+  // consistently formatted) except the two always-numeric day counts and the
+  // TRUE/FALSE permits column.
+  category: string | null;
+  country: string | null;
+  status: string | null;
+  priorityRanking: string | null;
+  estimatedDistance: string | null;
+  typicalSeasonality: string | null;
+  waterReliability: string | null;
+  feasiblePeriod: string | null;
+  optimalPeriod: string | null;
+  riverHabitat: string | null;
+  watercraft: string | null;
+  wildlifeRating: string | null;
+  maxAllocatedDays: number | null;
+  permitsPermissions: boolean | null;
+  prepPackDays: number | null;
+  riverJustification: string | null;
+  strategicReason: string | null;
+  riverRecceDocuments: string | null;
+  storytellingImportance: string | null;
 };
 
 function cell(row: unknown[], column1Indexed: number): string {
   return String(row[column1Indexed - 1] ?? "").trim();
+}
+
+function toIntOrNull(value: string): number | null {
+  if (!/^-?\d+$/.test(value)) return null;
+  return Number(value);
+}
+
+function toBoolOrNull(value: string): boolean | null {
+  if (value.toUpperCase() === "TRUE") return true;
+  if (value.toUpperCase() === "FALSE") return false;
+  return null;
 }
 
 const SHEETS_EPOCH_UTC_MS = Date.UTC(1899, 11, 30);
@@ -99,6 +152,25 @@ export async function fetchPlanRows(): Promise<PlanRow[]> {
       startDate,
       endDate,
       personnel,
+      category: cell(row, PLAN_COLUMNS.CATEGORY) || null,
+      country: cell(row, PLAN_COLUMNS.COUNTRY) || null,
+      status: cell(row, PLAN_COLUMNS.STATUS) || null,
+      priorityRanking: cell(row, PLAN_COLUMNS.PRIORITY_RANKING) || null,
+      estimatedDistance: cell(row, PLAN_COLUMNS.ESTIMATED_DISTANCE) || null,
+      typicalSeasonality: cell(row, PLAN_COLUMNS.TYPICAL_SEASONALITY) || null,
+      waterReliability: cell(row, PLAN_COLUMNS.WATER_RELIABILITY) || null,
+      feasiblePeriod: cell(row, PLAN_COLUMNS.FEASIBLE_PERIOD) || null,
+      optimalPeriod: cell(row, PLAN_COLUMNS.OPTIMAL_PERIOD) || null,
+      riverHabitat: cell(row, PLAN_COLUMNS.RIVER_HABITAT) || null,
+      watercraft: cell(row, PLAN_COLUMNS.WATERCRAFT) || null,
+      wildlifeRating: cell(row, PLAN_COLUMNS.WILDLIFE_RATING) || null,
+      maxAllocatedDays: toIntOrNull(cell(row, PLAN_COLUMNS.MAX_ALLOCATED_DAYS)),
+      permitsPermissions: toBoolOrNull(cell(row, PLAN_COLUMNS.PERMITS_PERMISSIONS)),
+      prepPackDays: toIntOrNull(cell(row, PLAN_COLUMNS.PREP_PACK_DAYS)),
+      riverJustification: cell(row, PLAN_COLUMNS.RIVER_JUSTIFICATION) || null,
+      strategicReason: cell(row, PLAN_COLUMNS.STRATEGIC_REASON) || null,
+      riverRecceDocuments: cell(row, PLAN_COLUMNS.RIVER_RECCE_DOCUMENTS) || null,
+      storytellingImportance: cell(row, PLAN_COLUMNS.STORYTELLING_IMPORTANCE) || null,
     });
   });
 

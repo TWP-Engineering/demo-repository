@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { asc, desc } from "drizzle-orm";
+import { asc, desc, inArray } from "drizzle-orm";
 import { auth } from "@/lib/auth";
 import { db } from "@/db";
 import { teamMembers } from "@/db/schema";
@@ -11,16 +11,25 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Button } from "@/components/ui/button";
 import { formatDisplayDate } from "@/lib/utils";
 import { nextReviewDue, reviewStatus, reviewStatusBadgeClassName } from "@/lib/review-status";
+import { getReviewerScope } from "@/lib/reviewer-scope";
 
 export default async function ReviewsPage() {
   const session = await auth.api.getSession({ headers: await headers() });
-  if (!session || session.user.role !== "admin") {
+  const scope = await getReviewerScope(session);
+  if (scope.kind === "none") {
     redirect("/dashboard");
   }
 
-  const [members, allReviews] = await Promise.all([
-    db.select().from(teamMembers).orderBy(asc(teamMembers.surname), asc(teamMembers.name)),
+  const [members, allReviews, allMembers] = await Promise.all([
+    scope.kind === "admin"
+      ? db.select().from(teamMembers).orderBy(asc(teamMembers.surname), asc(teamMembers.name))
+      : db
+          .select()
+          .from(teamMembers)
+          .where(inArray(teamMembers.id, scope.managedTeamMemberIds))
+          .orderBy(asc(teamMembers.surname), asc(teamMembers.name)),
     db.select().from(reviews).orderBy(desc(reviews.reviewDate)),
+    db.select({ id: teamMembers.id, name: teamMembers.name, surname: teamMembers.surname }).from(teamMembers),
   ]);
 
   const reviewsByMember = new Map<number, typeof allReviews>();
@@ -30,17 +39,22 @@ export default async function ReviewsPage() {
     reviewsByMember.set(r.teamMemberId, list);
   }
 
+  const nameById = new Map(allMembers.map((m) => [m.id, `${m.name} ${m.surname}`]));
+
   return (
     <div className="min-h-screen space-y-6 p-6 md:p-10">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Performance Reviews</h1>
-        <p className="text-muted-foreground text-sm">Review cadence, history, and development plans</p>
+        <p className="text-muted-foreground text-sm">
+          {scope.kind === "admin" ? "Review cadence, history, and development plans" : "Your direct reports"}
+        </p>
       </div>
 
       <Table>
         <TableHeader>
           <TableRow>
             <TableHead>Name</TableHead>
+            <TableHead>Manager</TableHead>
             <TableHead>Last Review</TableHead>
             <TableHead>Next Due</TableHead>
             <TableHead>Status</TableHead>
@@ -58,6 +72,9 @@ export default async function ReviewsPage() {
               <TableRow key={member.id}>
                 <TableCell className="font-medium">
                   {member.name} {member.surname}
+                </TableCell>
+                <TableCell className="text-muted-foreground">
+                  {member.managerId ? (nameById.get(member.managerId) ?? "—") : "—"}
                 </TableCell>
                 <TableCell>{lastReview ? formatDisplayDate(lastReview) : "—"}</TableCell>
                 <TableCell>{due ? formatDisplayDate(due) : "—"}</TableCell>

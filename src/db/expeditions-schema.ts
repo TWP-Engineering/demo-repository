@@ -1,4 +1,4 @@
-import { pgTable, serial, varchar, integer, timestamp, date, text, pgEnum, uniqueIndex, type AnyPgColumn } from "drizzle-orm/pg-core";
+import { pgTable, serial, varchar, integer, timestamp, date, text, boolean, pgEnum, uniqueIndex, type AnyPgColumn } from "drizzle-orm/pg-core";
 import { relations } from "drizzle-orm";
 import { teamMembers } from "./schema";
 
@@ -19,6 +19,36 @@ export const events = pgTable("events", {
   basin: varchar("basin", { length: 100 }),
   river: varchar("river", { length: 100 }),
 
+  // User-chosen hex display color for an Expedition event (see
+  // EventColorPicker) - null falls back to the default color. Packing/Other
+  // have a fixed look instead, so this is always null for those.
+  color: varchar("color", { length: 20 }),
+
+  // The rest of the "2026 Expeditions Plan" sheet's columns, beyond what's
+  // above - carried through as-is (mostly free text) since the sheet itself
+  // isn't consistently formatted (e.g. "Est dist" holds values like "aprox
+  // 700" and "N/A" alongside plain numbers). Expedition-specific; left null
+  // for Packing/Other events.
+  category: varchar("category", { length: 100 }), // sheet's own "Type" column (e.g. "River expedition", "Recce")
+  country: varchar("country", { length: 100 }),
+  status: varchar("status", { length: 100 }),
+  priorityRanking: varchar("priority_ranking", { length: 20 }),
+  estimatedDistance: varchar("estimated_distance", { length: 50 }),
+  typicalSeasonality: text("typical_seasonality"),
+  waterReliability: varchar("water_reliability", { length: 100 }),
+  feasiblePeriod: varchar("feasible_period", { length: 200 }),
+  optimalPeriod: varchar("optimal_period", { length: 200 }),
+  riverHabitat: text("river_habitat"),
+  watercraft: varchar("watercraft", { length: 200 }),
+  wildlifeRating: varchar("wildlife_rating", { length: 200 }),
+  maxAllocatedDays: integer("max_allocated_days"),
+  permitsPermissions: boolean("permits_permissions"),
+  prepPackDays: integer("prep_pack_days"),
+  riverJustification: text("river_justification"),
+  strategicReason: text("strategic_reason"),
+  riverRecceDocuments: text("river_recce_documents"),
+  storytellingImportance: varchar("storytelling_importance", { length: 50 }),
+
   // Lets a Packing/Other event reference the Expedition it belongs to
   // (e.g. a packing day ahead of a specific trip's departure).
   relatedEventId: integer("related_event_id").references((): AnyPgColumn => events.id, { onDelete: "set null" }),
@@ -28,6 +58,14 @@ export const events = pgTable("events", {
   // code can legitimately appear on two different real trips.
   sourceRowKey: text("source_row_key").unique(),
   lastSyncedAt: timestamp("last_synced_at"),
+
+  // Opt-in automated pre/post-expedition emails to the assigned personnel.
+  // The *SentAt timestamps double as the "already sent" guard for the
+  // scheduler (see expedition-email-scheduler.ts) and an audit trail -
+  // toggling sendAutomatedEmails back on after a send doesn't resend.
+  sendAutomatedEmails: boolean("send_automated_emails").default(false).notNull(),
+  preExpeditionEmailSentAt: timestamp("pre_expedition_email_sent_at"),
+  postExpeditionEmailSentAt: timestamp("post_expedition_email_sent_at"),
 
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),

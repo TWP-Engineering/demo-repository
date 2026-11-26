@@ -20,17 +20,77 @@ export type CalendarEvent = {
   code: string | null;
   basin: string | null;
   river: string | null;
+  color: string | null;
   relatedEventId: number | null;
   personnel: { role: string; rawName: string }[];
+
+  // Rest of the "2026 Expeditions Plan" sheet's columns - see
+  // expeditions-schema.ts for why these are mostly free text.
+  category: string | null;
+  country: string | null;
+  status: string | null;
+  priorityRanking: string | null;
+  estimatedDistance: string | null;
+  typicalSeasonality: string | null;
+  waterReliability: string | null;
+  feasiblePeriod: string | null;
+  optimalPeriod: string | null;
+  riverHabitat: string | null;
+  watercraft: string | null;
+  wildlifeRating: string | null;
+  maxAllocatedDays: number | null;
+  permitsPermissions: boolean | null;
+  prepPackDays: number | null;
+  riverJustification: string | null;
+  strategicReason: string | null;
+  riverRecceDocuments: string | null;
+  storytellingImportance: string | null;
+
+  // Pre/post-expedition email automation (Expedition events only).
+  sendAutomatedEmails: boolean;
+  preExpeditionEmailSentAt: string | null;
+  postExpeditionEmailSentAt: string | null;
 };
 
 const EVENT_TYPES: CalendarEvent["type"][] = ["Expedition", "Packing", "Other"];
 
+// Base look per type - shape and border stay the same everywhere; Packing's
+// dotted border is its one fixed visual distinction. Expedition's own
+// entry here is just the fallback for one with no color chosen yet.
 const EVENT_TYPE_STYLES: Record<CalendarEvent["type"], string> = {
   Expedition: "bg-chart-1/20 text-chart-1 border-chart-1/40",
-  Packing: "bg-chart-4/20 text-chart-4 border-chart-4/40",
+  Packing: "bg-chart-4/20 text-chart-4 border-chart-4/40 border-dotted",
   Other: "bg-chart-3/20 text-chart-3 border-chart-3/40",
 };
+
+// White or near-black text, whichever contrasts better against a given hex
+// color - makes a solid-filled chip readable regardless of which color was
+// picked, independent of light/dark theme.
+function contrastTextFor(hex: string): string {
+  const r = parseInt(hex.slice(1, 3), 16);
+  const g = parseInt(hex.slice(3, 5), 16);
+  const b = parseInt(hex.slice(5, 7), 16);
+  const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+  return luminance > 0.6 ? "#1a1a1a" : "#ffffff";
+}
+
+// Shape/border stay identical across all events of a type - only the
+// background/text color (Expedition) or border style (Packing) varies.
+// An Expedition's `color` is a user-chosen hex value (see EventColorPicker),
+// applied as a solid fill (not a translucent tint) so it reads the same way
+// in both light and dark theme - a translucent overlay reads vividly against
+// dark theme's near-black page background but washes out to a pale,
+// barely-distinguishable tint against light theme's white. With no color
+// chosen, it falls back to the default Expedition look.
+function eventStyle(event: CalendarEvent): { className: string; style?: { backgroundColor: string; color: string; borderColor: string } } {
+  if (event.type === "Expedition" && event.color) {
+    return {
+      className: "border",
+      style: { backgroundColor: event.color, color: contrastTextFor(event.color), borderColor: event.color },
+    };
+  }
+  return { className: EVENT_TYPE_STYLES[event.type] };
+}
 
 const WEEKDAY_LABELS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const MONTH_LABELS = [
@@ -62,7 +122,7 @@ function buildMonthDays(year: number, month: number): Date[] {
   return days;
 }
 
-export function ExpeditionCalendar({ events }: { events: CalendarEvent[] }) {
+export function ExpeditionCalendar({ events, isAdmin }: { events: CalendarEvent[]; isAdmin: boolean }) {
   const today = useMemo(() => new Date(), []);
   const [view, setView] = useState<"month" | "year">("month");
   const [year, setYear] = useState(today.getUTCFullYear());
@@ -120,7 +180,7 @@ export function ExpeditionCalendar({ events }: { events: CalendarEvent[] }) {
               Year
             </Button>
           </div>
-          <AddEventDialog expeditionOptions={expeditionOptions} />
+          {isAdmin && <AddEventDialog expeditionOptions={expeditionOptions} />}
         </div>
       </div>
 
@@ -139,7 +199,7 @@ export function ExpeditionCalendar({ events }: { events: CalendarEvent[] }) {
       </div>
 
       {view === "month" ? (
-        <MonthView year={year} month={month} events={visibleEvents} />
+        <MonthView year={year} month={month} events={visibleEvents} isAdmin={isAdmin} />
       ) : (
         <YearView year={year} events={visibleEvents} onSelectMonth={(m) => goToMonth(year, m)} />
       )}
@@ -147,7 +207,17 @@ export function ExpeditionCalendar({ events }: { events: CalendarEvent[] }) {
   );
 }
 
-function MonthView({ year, month, events }: { year: number; month: number; events: CalendarEvent[] }) {
+function MonthView({
+  year,
+  month,
+  events,
+  isAdmin,
+}: {
+  year: number;
+  month: number;
+  events: CalendarEvent[];
+  isAdmin: boolean;
+}) {
   const days = useMemo(() => buildMonthDays(year, month), [year, month]);
 
   return (
@@ -168,14 +238,16 @@ function MonthView({ year, month, events }: { year: number; month: number; event
           return (
             <div key={dateKey} className={`bg-card min-h-28 space-y-1 p-1.5 ${inMonth ? "" : "opacity-40"}`}>
               <div className="text-muted-foreground text-xs">{day.getUTCDate()}</div>
-              {dayEvents.slice(0, 3).map((event) => (
-                <EventPopover key={event.id} event={event}>
-                  <button className={`block w-full truncate rounded border px-1.5 py-0.5 text-left text-[11px] ${EVENT_TYPE_STYLES[event.type]}`}>
+              {dayEvents.map((event) => (
+                <EventPopover key={event.id} event={event} isAdmin={isAdmin}>
+                  <button
+                    style={eventStyle(event).style}
+                    className={`block w-full truncate rounded border px-1.5 py-0.5 text-left text-[11px] ${eventStyle(event).className}`}
+                  >
                     {event.title}
                   </button>
                 </EventPopover>
               ))}
-              {dayEvents.length > 3 && <div className="text-muted-foreground text-[11px]">+{dayEvents.length - 3} more</div>}
             </div>
           );
         })}
@@ -208,12 +280,15 @@ function YearView({
                 <div className="text-muted-foreground text-xs">No events</div>
               ) : (
                 <ul className="space-y-1">
-                  {monthEvents.slice(0, 5).map((event) => (
-                    <li key={event.id} className={`truncate rounded border px-1.5 py-0.5 text-[11px] ${EVENT_TYPE_STYLES[event.type]}`}>
+                  {monthEvents.map((event) => (
+                    <li
+                      key={event.id}
+                      style={eventStyle(event).style}
+                      className={`truncate rounded border px-1.5 py-0.5 text-[11px] ${eventStyle(event).className}`}
+                    >
                       {event.title}
                     </li>
                   ))}
-                  {monthEvents.length > 5 && <li className="text-muted-foreground text-[11px]">+{monthEvents.length - 5} more</li>}
                 </ul>
               )}
             </Card>
@@ -224,21 +299,26 @@ function YearView({
   );
 }
 
-function EventPopover({ event, children }: { event: CalendarEvent; children: ReactNode }) {
+function EventPopover({ event, isAdmin, children }: { event: CalendarEvent; isAdmin: boolean; children: ReactNode }) {
   return (
     <Popover>
       <PopoverTrigger asChild>{children}</PopoverTrigger>
-      <PopoverContent className="w-72 space-y-2">
+      <PopoverContent className="w-80 space-y-2">
         <div className="flex items-center justify-between gap-2">
           <div className="font-medium">{event.title}</div>
-          <Badge variant="outline" className={EVENT_TYPE_STYLES[event.type]}>
+          <Badge variant="outline" style={eventStyle(event).style} className={eventStyle(event).className}>
             {event.type}
           </Badge>
         </div>
         <div className="text-muted-foreground text-xs">
           {formatDisplayDate(event.startDate)} – {formatDisplayDate(event.endDate)}
         </div>
-        {(event.basin || event.river) && <div className="text-xs">{[event.basin, event.river].filter(Boolean).join(" · ")}</div>}
+        {(event.basin || event.river || event.country) && (
+          <div className="text-xs">{[event.basin, event.river, event.country].filter(Boolean).join(" · ")}</div>
+        )}
+        {(event.category || event.status) && (
+          <div className="text-muted-foreground text-xs">{[event.category, event.status].filter(Boolean).join(" · ")}</div>
+        )}
         {event.personnel.length > 0 && (
           <div className="space-y-0.5 text-xs">
             {event.personnel.map((p, i) => (
@@ -249,7 +329,7 @@ function EventPopover({ event, children }: { event: CalendarEvent; children: Rea
           </div>
         )}
         {event.notes && <div className="text-muted-foreground text-xs">{event.notes}</div>}
-        {event.type === "Expedition" && (
+        {event.type === "Expedition" && isAdmin && (
           <div className="flex items-center justify-end gap-1 border-t pt-2">
             <EditExpeditionDialog event={event} />
             <DeleteExpeditionButton eventId={event.id} />

@@ -13,13 +13,13 @@ const NAV_ITEMS = [
   { href: "/equipment", label: "Equipment Overview", icon: Package },
 ] as const;
 
-// Visible only to admins - performance review data is more sensitive than
-// what the other nav items show.
-const ADMIN_NAV_ITEMS = [{ href: "/reviews", label: "Performance Reviews", icon: ClipboardCheck }] as const;
+// Visible only to admins and managers (of at least one person) - performance
+// review data is more sensitive than what the other nav items show.
+const REVIEWS_NAV_ITEMS = [{ href: "/reviews", label: "Performance Reviews", icon: ClipboardCheck }] as const;
 
-export function AppSidebar({ isAdmin = false }: { isAdmin?: boolean }) {
+export function AppSidebar({ isAdmin = false, isManager = false }: { isAdmin?: boolean; isManager?: boolean }) {
   const pathname = usePathname();
-  const navItems = isAdmin ? [...NAV_ITEMS, ...ADMIN_NAV_ITEMS] : NAV_ITEMS;
+  const navItems = isAdmin || isManager ? [...NAV_ITEMS, ...REVIEWS_NAV_ITEMS] : NAV_ITEMS;
 
   return (
     <nav className="bg-card flex w-16 shrink-0 flex-col items-center gap-1 border-r py-4">

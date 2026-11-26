@@ -21,7 +21,7 @@ export type AlertRecipientEntry = {
   email: string;
 };
 
-const TRIGGER_ORDER: AlertTrigger[] = ["Checklists", "Issues", "License Discs", "Service Due"];
+const TRIGGER_ORDER: AlertTrigger[] = ["Checklists", "Issues", "License Discs", "Service Due", "Performance Reviews", "Work Contracts"];
 
 function TriggerSection({
   trigger,

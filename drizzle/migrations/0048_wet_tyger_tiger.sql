@@ -1,0 +1,19 @@
+ALTER TABLE "events" ADD COLUMN "category" varchar(100);--> statement-breakpoint
+ALTER TABLE "events" ADD COLUMN "country" varchar(100);--> statement-breakpoint
+ALTER TABLE "events" ADD COLUMN "status" varchar(100);--> statement-breakpoint
+ALTER TABLE "events" ADD COLUMN "priority_ranking" varchar(20);--> statement-breakpoint
+ALTER TABLE "events" ADD COLUMN "estimated_distance" varchar(50);--> statement-breakpoint
+ALTER TABLE "events" ADD COLUMN "typical_seasonality" text;--> statement-breakpoint
+ALTER TABLE "events" ADD COLUMN "water_reliability" varchar(100);--> statement-breakpoint
+ALTER TABLE "events" ADD COLUMN "feasible_period" varchar(200);--> statement-breakpoint
+ALTER TABLE "events" ADD COLUMN "optimal_period" varchar(200);--> statement-breakpoint
+ALTER TABLE "events" ADD COLUMN "river_habitat" text;--> statement-breakpoint
+ALTER TABLE "events" ADD COLUMN "watercraft" varchar(200);--> statement-breakpoint
+ALTER TABLE "events" ADD COLUMN "wildlife_rating" varchar(200);--> statement-breakpoint
+ALTER TABLE "events" ADD COLUMN "max_allocated_days" integer;--> statement-breakpoint
+ALTER TABLE "events" ADD COLUMN "permits_permissions" boolean;--> statement-breakpoint
+ALTER TABLE "events" ADD COLUMN "prep_pack_days" integer;--> statement-breakpoint
+ALTER TABLE "events" ADD COLUMN "river_justification" text;--> statement-breakpoint
+ALTER TABLE "events" ADD COLUMN "strategic_reason" text;--> statement-breakpoint
+ALTER TABLE "events" ADD COLUMN "river_recce_documents" text;--> statement-breakpoint
+ALTER TABLE "events" ADD COLUMN "storytelling_importance" varchar(50);

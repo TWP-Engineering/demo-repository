@@ -56,6 +56,10 @@ const serverEnvSchema = z
     GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY: z.string().optional(),
     EXPEDITIONS_SHEET_ID: z.string().optional(),
     EXPEDITIONS_SHEET_TAB_NAME: z.string().default("2026 Expeditions Plan"),
+
+    // Vercel AI Gateway key, used for the Reviews profile's AI summary.
+    // Optional - that feature shows a "not configured" message without it.
+    AI_GATEWAY_API_KEY: z.string().optional(),
   })
   .superRefine((env, ctx) => {
     if (env.NEXT_PUBLIC_APP_ENV === "dev") {
