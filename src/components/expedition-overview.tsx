@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Users, TriangleAlert, ChevronDown, Download } from "lucide-react";
+import { TriangleAlert, ChevronDown, Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ExpeditionCalendar, type CalendarEvent } from "@/components/expedition-calendar";
@@ -21,7 +21,6 @@ export function ExpeditionOverview({
   teamMembers: Array<{ id: number; name: string; surname: string }>;
 }) {
   const [tab, setTab] = useState<"plan" | "calendar">("plan");
-  const [showSidebar, setShowSidebar] = useState(false);
   const expeditionsOnly = events.filter((e) => e.type === "Expedition");
   const conflicts = useMemo(() => findDoubleBookings(events), [events]);
 
@@ -37,9 +36,6 @@ export function ExpeditionOverview({
           </Button>
         </div>
         <div className="flex items-center gap-2">
-          <Button variant={showSidebar ? "default" : "outline"} size="sm" onClick={() => setShowSidebar((v) => !v)}>
-            <Users className="size-3.5" /> Who&apos;s Where
-          </Button>
           <Button variant="outline" size="sm" asChild>
             <a href="/api/expeditions/export.ics" download>
               <Download className="size-3.5" /> Export
@@ -74,6 +70,7 @@ export function ExpeditionOverview({
       )}
 
       <div className="flex items-start gap-4">
+        <TeamLocationsSidebar events={events} members={teamMembers} />
         <div className="min-w-0 flex-1">
           {tab === "plan" ? (
             <ExpeditionPlanTable events={expeditionsOnly} isAdmin={isAdmin} />
@@ -81,7 +78,6 @@ export function ExpeditionOverview({
             <ExpeditionCalendar events={events} isAdmin={isAdmin} />
           )}
         </div>
-        {showSidebar && <TeamLocationsSidebar events={events} members={teamMembers} />}
       </div>
     </div>
   );
