@@ -400,3 +400,74 @@ Johan's repo no longer tracked here).
 - `gh` CLI isn't installed on this machine, so repo/org access changes need
   to happen on github.com directly (or install `gh` and run
   `gh auth login`), not from here.
+
+## 18. Vercel/GoDaddy migration, continued (2026-11-30)
+
+- Added `.github/dependabot.yml` (npm + docker ecosystems, weekly, minor/patch
+  grouped) for automated dependency-update PRs. Dependabot security
+  alerts/updates still need to be toggled on manually in the GitHub repo's
+  Settings -> Code security (a web UI setting, not CLI-reachable).
+- Traced the live site properly this time and corrected last session's
+  assumption: `thewildernessprojectoperations.org` is **not** on Vercel.
+  GoDaddy (`ns11`/`ns12.domaincontrol.com`) is only the domain
+  registrar/DNS host. The app itself runs on a **Hostinger VPS**
+  (`srv1630209.hstgr.cloud`, `187.124.112.200`), built from this repo's own
+  `Dockerfile`.
+- Tried to connect the existing personal-account Vercel project
+  (`williamvjsousa-9985s-projects/twp-operations-demo`) to the org's repo via
+  native Git integration - blocked: Vercel's Hobby plan refuses to connect to
+  a **private** repo owned by a GitHub org ("Upgrade to Pro to continue").
+- Built a free workaround instead of paying: added
+  `.github/workflows/deploy.yml`, a GitHub Actions job that runs
+  `vercel build`/`vercel deploy --prebuilt --prod` via the Vercel CLI (needs
+  a `VERCEL_TOKEN` repo secret, not yet added) on push to `main`. This
+  bypasses Vercel's native Git integration entirely, so the Hobby-plan
+  restriction never applies.
+- Explored transferring `twp-operations-demo` to a separate "work" Vercel
+  account instead - blocked again: Vercel's project-transfer dialog only
+  offers teams you're already a member of, and inviting a member to a team
+  requires that team to be on Pro. Researched Pro pricing ($20/mo per seat,
+  per vercel.com - [CHECK] against the live pricing page before budgeting).
+- Resolved by discovering (via the Claude-in-Chrome browser, once connected)
+  a separate, already-existing Vercel account called **`twp19`** (still
+  Hobby plan) that already has a project `demo-repository` natively
+  Git-connected to `TWP-Engineering/demo-repository`'s `main` branch,
+  deploying to `demo-repository-twp19.vercel.app`. See the
+  `twp-vercel-accounts` memory for the full account map.
+- That project's latest build was failing
+  (`Command "npm run build" exited with 1`) because it had **zero
+  environment variables** configured. Root cause: `src/env/server.ts`
+  validates `process.env` with Zod at import time, and several API routes
+  (via `src/lib/s3.ts`) import it, so `next build`'s page-data collection
+  step throws when required vars are missing. Confirmed the Hobby-plan Git
+  integration only worked here because William had deliberately set
+  `TWP-Engineering/demo-repository` to **Public** on GitHub (intends to
+  revert to private later) - that workaround is what let a Hobby-plan team
+  connect at all.
+- Filled in 12 placeholder environment variables (Production + Preview) in
+  `twp19/demo-repository` via the Vercel dashboard (bulk-pasted as a
+  synthetic `paste` event into the Key field, since a plain scripted
+  `.value` set doesn't trigger Vercel's multi-line-paste parser) just to get
+  the build green, generating one real value (`BETTER_AUTH_SECRET`) rather
+  than faking it. Redeployed - build succeeded ("Ready", ~1m). This
+  deployment is **not functionally usable yet**: `DATABASE_URL`, the S3
+  credentials, and `RESEND_API_KEY` are all fake, so anything touching the
+  database will 500 at runtime. See the `twp-operations-env-vars` memory for
+  the full required-vars list.
+- Attached `thewildernessprojectoperations.org` and
+  `www.thewildernessprojectoperations.org` to the `twp19/demo-repository`
+  Vercel project (both pending/unverified). GoDaddy DNS has **not** been
+  touched - real traffic still goes to the Hostinger IP, so the live site is
+  unaffected so far.
+- **Next steps:** retrieve the real production secrets the Hostinger
+  deployment actually uses (DATABASE_URL, S3 credentials, RESEND_API_KEY,
+  etc. - likely in a `.env` file on the server, reachable via Hostinger's
+  hPanel File Manager or SSH). William was about to log into Hostinger's
+  hPanel when the session ended. Once retrieved: replace the 12 placeholders
+  in `twp19/demo-repository`'s Environment Variables with the real values,
+  redeploy, verify the app actually works end-to-end, then update GoDaddy's
+  DNS to cut real traffic over from Hostinger to Vercel. Afterward, decide
+  whether to revert `TWP-Engineering/demo-repository` to private (would
+  need Pro or the GitHub Actions workaround again), and clean up the
+  now-likely-obsolete personal-account scaffolding
+  (`twp-operations-demo` project/domain, `.github/workflows/deploy.yml`).
