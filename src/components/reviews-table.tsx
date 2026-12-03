@@ -1,0 +1,100 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import Link from "next/link";
+import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Button } from "@/components/ui/button";
+import { reviewStatusBadgeClassName, type ReviewStatus } from "@/lib/review-status";
+
+export type ReviewsTableRow = {
+  id: number;
+  fullName: string;
+  managerName: string;
+  lastReviewDisplay: string;
+  nextDueDisplay: string;
+  status: ReviewStatus;
+};
+
+type ColumnKey = "fullName" | "managerName" | "lastReviewDisplay" | "nextDueDisplay" | "status";
+
+const COLUMNS: Array<{ key: ColumnKey; label: string; placeholder: string }> = [
+  { key: "fullName", label: "Name", placeholder: "Search name..." },
+  { key: "managerName", label: "Manager", placeholder: "Search manager..." },
+  { key: "lastReviewDisplay", label: "Last Review", placeholder: "Search date..." },
+  { key: "nextDueDisplay", label: "Next Due", placeholder: "Search date..." },
+  { key: "status", label: "Status", placeholder: "Search status..." },
+];
+
+export function ReviewsTable({ rows }: { rows: ReviewsTableRow[] }) {
+  const [filters, setFilters] = useState<Record<ColumnKey, string>>({
+    fullName: "",
+    managerName: "",
+    lastReviewDisplay: "",
+    nextDueDisplay: "",
+    status: "",
+  });
+
+  const filtered = useMemo(() => {
+    return rows.filter((row) =>
+      COLUMNS.every(({ key }) => {
+        const filterValue = filters[key].trim().toLowerCase();
+        if (!filterValue) return true;
+        return row[key].toLowerCase().includes(filterValue);
+      })
+    );
+  }, [rows, filters]);
+
+  function setFilter(key: ColumnKey, value: string) {
+    setFilters((prev) => ({ ...prev, [key]: value }));
+  }
+
+  return (
+    <Table>
+      <TableHeader>
+        <TableRow>
+          {COLUMNS.map(({ key, label, placeholder }) => (
+            <TableHead key={key}>
+              <div className="space-y-1.5">
+                <div>{label}</div>
+                <Input
+                  value={filters[key]}
+                  onChange={(e) => setFilter(key, e.target.value)}
+                  placeholder={placeholder}
+                  className="h-8 text-xs font-normal"
+                />
+              </div>
+            </TableHead>
+          ))}
+          <TableHead />
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {filtered.map((row) => (
+          <TableRow key={row.id}>
+            <TableCell className="font-medium">{row.fullName}</TableCell>
+            <TableCell className="text-muted-foreground">{row.managerName}</TableCell>
+            <TableCell>{row.lastReviewDisplay}</TableCell>
+            <TableCell>{row.nextDueDisplay}</TableCell>
+            <TableCell>
+              <Badge className={reviewStatusBadgeClassName(row.status)}>{row.status}</Badge>
+            </TableCell>
+            <TableCell>
+              <Button variant="outline" size="sm" asChild>
+                <Link href={`/reviews/${row.id}`}>View Profile</Link>
+              </Button>
+            </TableCell>
+          </TableRow>
+        ))}
+        {filtered.length === 0 && (
+          <TableRow>
+            <TableCell colSpan={COLUMNS.length + 1} className="text-muted-foreground text-center">
+              {rows.length === 0 ? "No team members yet." : "No team members match your search."}
+            </TableCell>
+          </TableRow>
+        )}
+      </TableBody>
+    </Table>
+  );
+}

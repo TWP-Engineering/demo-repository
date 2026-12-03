@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { asc, desc, inArray } from "drizzle-orm";
@@ -6,12 +5,10 @@ import { auth } from "@/lib/auth";
 import { db } from "@/db";
 import { teamMembers } from "@/db/schema";
 import { reviews } from "@/db/reviews-schema";
-import { Badge } from "@/components/ui/badge";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Button } from "@/components/ui/button";
 import { formatDisplayDate } from "@/lib/utils";
-import { nextReviewDue, reviewStatus, reviewStatusBadgeClassName } from "@/lib/review-status";
+import { nextReviewDue, reviewStatus } from "@/lib/review-status";
 import { getReviewerScope } from "@/lib/reviewer-scope";
+import { ReviewsTable, type ReviewsTableRow } from "@/components/reviews-table";
 
 export default async function ReviewsPage() {
   const session = await auth.api.getSession({ headers: await headers() });
@@ -41,6 +38,22 @@ export default async function ReviewsPage() {
 
   const nameById = new Map(allMembers.map((m) => [m.id, `${m.name} ${m.surname}`]));
 
+  const rows: ReviewsTableRow[] = members.map((member) => {
+    const memberReviews = reviewsByMember.get(member.id) ?? [];
+    const lastReview = memberReviews[0]?.reviewDate ?? null;
+    const due = nextReviewDue(lastReview, member.reviewCadenceMonths);
+    const status = reviewStatus(lastReview, member.reviewCadenceMonths);
+
+    return {
+      id: member.id,
+      fullName: `${member.name} ${member.surname}`,
+      managerName: member.managerId ? (nameById.get(member.managerId) ?? "—") : "—",
+      lastReviewDisplay: lastReview ? formatDisplayDate(lastReview) : "—",
+      nextDueDisplay: due ? formatDisplayDate(due) : "—",
+      status,
+    };
+  });
+
   return (
     <div className="min-h-screen space-y-6 p-6 md:p-10">
       <div>
@@ -50,47 +63,7 @@ export default async function ReviewsPage() {
         </p>
       </div>
 
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>Name</TableHead>
-            <TableHead>Manager</TableHead>
-            <TableHead>Last Review</TableHead>
-            <TableHead>Next Due</TableHead>
-            <TableHead>Status</TableHead>
-            <TableHead />
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {members.map((member) => {
-            const memberReviews = reviewsByMember.get(member.id) ?? [];
-            const lastReview = memberReviews[0]?.reviewDate ?? null;
-            const due = nextReviewDue(lastReview, member.reviewCadenceMonths);
-            const status = reviewStatus(lastReview, member.reviewCadenceMonths);
-
-            return (
-              <TableRow key={member.id}>
-                <TableCell className="font-medium">
-                  {member.name} {member.surname}
-                </TableCell>
-                <TableCell className="text-muted-foreground">
-                  {member.managerId ? (nameById.get(member.managerId) ?? "—") : "—"}
-                </TableCell>
-                <TableCell>{lastReview ? formatDisplayDate(lastReview) : "—"}</TableCell>
-                <TableCell>{due ? formatDisplayDate(due) : "—"}</TableCell>
-                <TableCell>
-                  <Badge className={reviewStatusBadgeClassName(status)}>{status}</Badge>
-                </TableCell>
-                <TableCell>
-                  <Button variant="outline" size="sm" asChild>
-                    <Link href={`/reviews/${member.id}`}>View Profile</Link>
-                  </Button>
-                </TableCell>
-              </TableRow>
-            );
-          })}
-        </TableBody>
-      </Table>
+      <ReviewsTable rows={rows} />
     </div>
   );
 }
