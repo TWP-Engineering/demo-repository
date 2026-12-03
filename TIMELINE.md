@@ -471,3 +471,81 @@ Johan's repo no longer tracked here).
   need Pro or the GitHub Actions workaround again), and clean up the
   now-likely-obsolete personal-account scaffolding
   (`twp-operations-demo` project/domain, `.github/workflows/deploy.yml`).
+
+## 19. Direction change: self-hosted Hetzner + Dokploy instead of Vercel (2026-12-03)
+
+Abandoned the Vercel path entirely. William is more familiar with Hetzner and
+preferred self-hosting over dealing with Vercel's Hobby-plan private-repo
+restriction or paying for Pro seats - especially since the app is already
+Dockerized for Hostinger, making Dokploy (a self-hosted Docker/Traefik-based
+PaaS) a more natural fit than Vercel.
+
+**Server provisioning:**
+
+- Created a Hetzner Cloud server: `ubuntu-8gb-hel1-1`, x86 (CPX31: 4 vCPU /
+  7.6GB RAM / 75GB NVMe, ~EUR8.99/mo), Ubuntu 26.04 LTS, Helsinki region.
+  Public IP `77.42.83.175`. Went x86 over arm64 (Hetzner's cheaper CAX line)
+  because William's new Hetzner account hit a resource limit that blocked
+  the arm64 tier he wanted; x86 had no such cap. (A dependency check beforehand
+  found nothing in the app that would have blocked arm64 either way - only
+  `sharp` is a native module, and it ships arm64 binaries.)
+- Hardened the server: rotated the Hetzner-issued root password (forced
+  reset on first login), created a non-root `deploy` user with passwordless
+  sudo, installed a dedicated passphrase-free SSH key for automation
+  (separate from William's personal key, which has a passphrase Claude
+  doesn't have and can't use non-interactively), disabled root SSH login and
+  password authentication entirely (key-only from here on), and configured
+  `ufw` to allow only 22/80/443/3000.
+- Installed Dokploy (v0.31.7) via its install script - brought in Docker
+  (Swarm mode), its own internal Postgres 16 container, and Traefik v3.8.0
+  for reverse proxy/TLS. Dashboard live at `http://77.42.83.175:3000`.
+  William claimed the admin account (`william@thewildernessproject.org`).
+
+**Dokploy project setup - "TWP Overview Dashboard":**
+
+- William created the project and its first two services himself (an
+  Application named "TWP Dashboard Source Code" and a placeholder Postgres
+  db named "Trunk") before asking for help connecting GitHub.
+- **GitHub connection got stuck repeatedly - root-caused and fixed across
+  several distinct bugs:**
+  1. Dokploy auto-creates its own GitHub App per git-provider connection.
+     This app defaults to **private** (installable only by its owner's own
+     account), so `TWP-Engineering` never appeared as an install target and
+     the app silently installed on William's **personal** GitHub account
+     instead when he first tried.
+  2. Fixed by making the GitHub App public (`Make this GitHub App public`
+     under the App's Advanced settings on github.com) so it could be
+     installed on the org too.
+  3. Installing directly from GitHub's own "Install App" picker (rather
+     than through Dokploy's own dynamically-generated link) skipped
+     Dokploy's expected OAuth-style `state`-param callback. GitHub's
+     `installation.created` webhook then arrived referencing an
+     installation Dokploy's database had never been told about, and
+     Dokploy's webhook handler rejected it with HTTP 400 "Github
+     Installation not found" (confirmed via the GitHub App's own Advanced ->
+     Recent Deliveries log, and a redelivery attempt reproduced the same
+     400, ruling out a timing race).
+  4. Fixed by uninstalling the org installation and reinstalling through
+     Dokploy's own state-bearing install link (the same link exposed by the
+     external-link icon on Dokploy's Git Providers page), which correctly
+     drove the `/api/providers/github/setup` callback this time. Verified
+     directly against Dokploy's `github.getGithubRepositories` tRPC endpoint
+     that `demo-repository` was now visible before touching the UI again.
+- With the connection fixed: set the Application's Provider to repo
+  `demo-repository`, branch `main`, and Build Type to **Dockerfile** (the
+  repo's existing one at its root - no changes needed to it).
+- **Not yet deployed.** Hitting Deploy now would fail the same way the
+  Vercel attempt did last session - `src/env/server.ts`'s Zod validation
+  needs real `DATABASE_URL`, S3 credentials, `RESEND_API_KEY`, etc., none of
+  which are set in this Dokploy Application yet. Still waiting on the real
+  production secrets from the Hostinger server (see item 18's unfinished
+  "Next steps" above, and [[twp-operations-env-vars]] for the full
+  checklist) - asked Johan for these via email this session rather than
+  William logging into Hostinger's hPanel himself.
+- Decided to self-host Postgres for the app itself as a new Dokploy service
+  on the same server (not yet created) rather than keep using Neon, now that
+  everything lives on one box anyway.
+
+See the `hetzner-server-access` memory for the server's access details
+(SSH key path, Dokploy admin login) and [[vercel-godaddy-migration]] for the
+updated overall migration plan now that Vercel is out of the picture.

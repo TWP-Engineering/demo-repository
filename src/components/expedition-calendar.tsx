@@ -201,7 +201,7 @@ export function ExpeditionCalendar({ events, isAdmin }: { events: CalendarEvent[
       {view === "month" ? (
         <MonthView year={year} month={month} events={visibleEvents} isAdmin={isAdmin} />
       ) : (
-        <YearView year={year} events={visibleEvents} onSelectMonth={(m) => goToMonth(year, m)} />
+        <YearView year={year} events={visibleEvents} isAdmin={isAdmin} onSelectMonth={(m) => goToMonth(year, m)} />
       )}
     </div>
   );
@@ -259,10 +259,12 @@ function MonthView({
 function YearView({
   year,
   events,
+  isAdmin,
   onSelectMonth,
 }: {
   year: number;
   events: CalendarEvent[];
+  isAdmin: boolean;
   onSelectMonth: (month: number) => void;
 }) {
   return (
@@ -273,7 +275,7 @@ function YearView({
         const monthEvents = events.filter((e) => e.startDate <= monthEnd && e.endDate >= monthStart);
 
         return (
-          <button key={label} onClick={() => onSelectMonth(month)} className="text-left">
+          <div key={label} onClick={() => onSelectMonth(month)} className="cursor-pointer text-left">
             <Card className="hover:bg-accent h-full p-4 transition-colors">
               <div className="mb-2 font-medium">{label}</div>
               {monthEvents.length === 0 ? (
@@ -281,18 +283,23 @@ function YearView({
               ) : (
                 <ul className="space-y-1">
                   {monthEvents.map((event) => (
-                    <li
-                      key={event.id}
-                      style={eventStyle(event).style}
-                      className={`truncate rounded border px-1.5 py-0.5 text-[11px] ${eventStyle(event).className}`}
-                    >
-                      {event.title}
+                    <li key={event.id}>
+                      <EventPopover event={event} isAdmin={isAdmin}>
+                        <button
+                          type="button"
+                          onClick={(e) => e.stopPropagation()}
+                          style={eventStyle(event).style}
+                          className={`block w-full truncate rounded border px-1.5 py-0.5 text-left text-[11px] ${eventStyle(event).className}`}
+                        >
+                          {event.title}
+                        </button>
+                      </EventPopover>
                     </li>
                   ))}
                 </ul>
               )}
             </Card>
-          </button>
+          </div>
         );
       })}
     </div>
