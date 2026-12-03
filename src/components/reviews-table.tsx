@@ -6,18 +6,20 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
+import { DepartmentBadge } from "@/components/department-badge";
 import { reviewStatusBadgeClassName, type ReviewStatus } from "@/lib/review-status";
 
 export type ReviewsTableRow = {
   id: number;
   fullName: string;
+  team: string;
   managerName: string;
   lastReviewDisplay: string;
   nextDueDisplay: string;
   status: ReviewStatus;
 };
 
-type ColumnKey = "fullName" | "managerName" | "lastReviewDisplay" | "nextDueDisplay" | "status";
+type ColumnKey = "fullName" | "team" | "managerName" | "lastReviewDisplay" | "nextDueDisplay" | "status";
 
 // No real photos yet - initials-based placeholder until profile pictures exist.
 function initials(fullName: string): string {
@@ -29,6 +31,7 @@ function initials(fullName: string): string {
 
 const COLUMNS: Array<{ key: ColumnKey; label: string; placeholder: string }> = [
   { key: "fullName", label: "Name", placeholder: "Search name..." },
+  { key: "team", label: "Team", placeholder: "Search team..." },
   { key: "managerName", label: "Manager", placeholder: "Search manager..." },
   { key: "lastReviewDisplay", label: "Last Review", placeholder: "Search date..." },
   { key: "nextDueDisplay", label: "Next Due", placeholder: "Search date..." },
@@ -38,6 +41,7 @@ const COLUMNS: Array<{ key: ColumnKey; label: string; placeholder: string }> = [
 export function ReviewsTable({ rows }: { rows: ReviewsTableRow[] }) {
   const [filters, setFilters] = useState<Record<ColumnKey, string>>({
     fullName: "",
+    team: "",
     managerName: "",
     lastReviewDisplay: "",
     nextDueDisplay: "",
@@ -88,6 +92,9 @@ export function ReviewsTable({ rows }: { rows: ReviewsTableRow[] }) {
                 </span>
                 {row.fullName}
               </div>
+            </TableCell>
+            <TableCell>
+              <DepartmentBadge team={row.team || null} />
             </TableCell>
             <TableCell className="text-muted-foreground">{row.managerName}</TableCell>
             <TableCell>{row.lastReviewDisplay}</TableCell>

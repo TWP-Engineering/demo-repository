@@ -47,6 +47,7 @@ export default async function ReviewsPage() {
     return {
       id: member.id,
       fullName: `${member.name} ${member.surname}`,
+      team: member.team ?? "",
       managerName: member.managerId ? (nameById.get(member.managerId) ?? "—") : "—",
       lastReviewDisplay: lastReview ? formatDisplayDate(lastReview) : "—",
       nextDueDisplay: due ? formatDisplayDate(due) : "—",
