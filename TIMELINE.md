@@ -549,3 +549,89 @@ PaaS) a more natural fit than Vercel.
 See the `hetzner-server-access` memory for the server's access details
 (SSH key path, Dokploy admin login) and [[vercel-godaddy-migration]] for the
 updated overall migration plan now that Vercel is out of the picture.
+
+## 20. Hetzner security lockdown, small feature fixes, and sorting out which demo is which (2026-12-03)
+
+**Hetzner server lockdown:**
+
+- Closed the Dokploy dashboard's port 3000 to the public internet. `ufw`
+  alone wasn't enough - Docker's "host" port-publish mode installs its own
+  `iptables` rules ahead of `ufw`'s, a well-known Docker/`ufw` interaction
+  gap. Fixed with an explicit `DROP` rule in the `DOCKER-USER` chain
+  (`iptables -I DOCKER-USER -p tcp --dport 3000 -j DROP`), made persistent
+  via `iptables-persistent` (survives reboots and Docker daemon restarts -
+  both verified). Dashboard access going forward is via SSH tunnel
+  (`ssh -i ~/.ssh/id_ed25519_hetzner -L 3000:localhost:3000 deploy@77.42.83.175`),
+  using the same dedicated automation key from earlier in this session - no
+  new key was needed.
+
+**Calendar year-view bug fix:**
+
+- Fixed a real bug: in Expedition Overview's Calendar tab, Year view, the
+  entire month card was one clickable element (including the event list
+  items), so clicking an expedition always navigated into Month view instead
+  of showing its details popover. Separated each event into its own click
+  target (`EventPopover` + `stopPropagation`) so clicking an expedition now
+  opens its details, matching Month view's existing behavior; clicking
+  elsewhere on the card still navigates to that month. (`expedition-calendar.tsx`)
+
+**Reviews list: per-column search + avatar placeholder:**
+
+- Split the server-rendered Reviews table into a new client component
+  (`reviews-table.tsx`) so each column (Name, Manager, Last Review, Next Due,
+  Status) has its own independent search input in the header, narrowing rows
+  by that column's displayed value.
+- Added a circular initials-based placeholder (e.g. "AB") to the left of
+  each name - no real profile photos exist yet, this is just a visual
+  placeholder for where one would go later.
+
+**Sorting out which "demo" is actually live** - this took a few wrong turns
+and is worth recording clearly so the next session doesn't repeat them:
+
+- There are now **three separate deployments** that can all plausibly be
+  called "the demo", only one of which is actually usable:
+  1. **`twp-operations-demo.vercel.app`** (personal Vercel account,
+     `williamvjsousa-9985s-projects`) - the **real, working demo** with a
+     real database and real login (`william@thewildernessproject.org`, and
+     presumably the `admin@demo.local`/`manager@demo.local` logins from
+     earlier sessions). **Not Git-connected** - every deploy is a manual
+     `vercel deploy --prod` run from this local repo's working tree (the
+     `.vercel/project.json` here is already linked to it).
+  2. **`demo-repository-twp19.vercel.app`** (`twp19` team) - the one with
+     native Git integration to `TWP-Engineering/demo-repository`, set up two
+     sessions ago. **Currently not usable at all** - confirmed by testing
+     directly: sign-in fails for everyone with "Invalid origin" (Better
+     Auth's trusted-origin check rejecting the placeholder
+     `NEXT_PUBLIC_APP_URL`), separate from the already-known fake
+     `DATABASE_URL`/S3/email placeholders.
+  3. **`.github/workflows/deploy.yml`** - a GitHub Actions workflow that
+     tried to deploy to the *personal* Vercel project on every push to
+     `main`, left over from before `twp19` was discovered. Confirmed via its
+     Actions log that it was failing every run (`Error: You defined
+     "--token", but it's missing a value` - the `VERCEL_TOKEN` secret this
+     needed was never added, per earlier session notes). Since it was
+     never going to work and `twp19`'s own native Git integration was the
+     intended real path, **deleted it outright** rather than fixing it.
+- **Practical upshot:** when a push to `main` triggers both an Actions run
+  and a Vercel Git-integration build, check which one you're looking at
+  before concluding something's broken - the Actions failure here looked
+  alarming but was entirely unrelated to the actual deployment, which had
+  succeeded.
+- Every feature change in this session (calendar fix, per-column search,
+  avatar placeholder) was pushed through `dev -> test -> main` and then
+  separately deployed to `twp-operations-demo` via manual `vercel deploy
+  --prod`, since that's the only one of the three that actually works.
+- **Caching gotcha:** after each manual deploy, the already-open browser tab
+  kept showing the pre-fix behavior until a hard reload
+  (`location.reload(true)`) - not a real deployment failure, just a stale
+  client-side JS bundle. Worth doing a hard refresh before concluding a
+  freshly-deployed fix "didn't work."
+
+**Promotion workflow note:** `.agent_core/harness/main.py promotion create
+<test|main> --no-pr --force` requires a `GITHUB_TOKEN`, which this project
+doesn't have configured (by design, per project convention - no PR work
+expected). Since this blocked the harness entirely for `dev -> test -> main`
+promotions, fell back to plain `git merge --ff-only` + `git push` for each
+hop instead, with explicit user confirmation first each time - a deliberate,
+occasional exception to the project's normal "use the harness for
+promotions" rule, not a new default.
