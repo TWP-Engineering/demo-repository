@@ -19,6 +19,14 @@ export type ReviewsTableRow = {
 
 type ColumnKey = "fullName" | "managerName" | "lastReviewDisplay" | "nextDueDisplay" | "status";
 
+// No real photos yet - initials-based placeholder until profile pictures exist.
+function initials(fullName: string): string {
+  const parts = fullName.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "?";
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return (parts[0][0] + parts[1][0]).toUpperCase();
+}
+
 const COLUMNS: Array<{ key: ColumnKey; label: string; placeholder: string }> = [
   { key: "fullName", label: "Name", placeholder: "Search name..." },
   { key: "managerName", label: "Manager", placeholder: "Search manager..." },
@@ -73,7 +81,14 @@ export function ReviewsTable({ rows }: { rows: ReviewsTableRow[] }) {
       <TableBody>
         {filtered.map((row) => (
           <TableRow key={row.id}>
-            <TableCell className="font-medium">{row.fullName}</TableCell>
+            <TableCell className="font-medium">
+              <div className="flex items-center gap-2">
+                <span className="bg-muted text-muted-foreground flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-medium">
+                  {initials(row.fullName)}
+                </span>
+                {row.fullName}
+              </div>
+            </TableCell>
             <TableCell className="text-muted-foreground">{row.managerName}</TableCell>
             <TableCell>{row.lastReviewDisplay}</TableCell>
             <TableCell>{row.nextDueDisplay}</TableCell>
