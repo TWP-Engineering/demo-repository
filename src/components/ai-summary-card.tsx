@@ -27,11 +27,10 @@ export function AiSummaryCard({ teamMemberId }: { teamMemberId: number }) {
     <Card className="space-y-3 p-4">
       <div className="flex items-center justify-between">
         <h2 className="font-medium">AI Summary</h2>
-        <Button variant="outline" size="sm" disabled onClick={handleGenerate}>
+        <Button variant="outline" size="sm" disabled={isPending} onClick={handleGenerate}>
           <Sparkles className="size-3.5" /> {isPending ? "Generating…" : summary ? "Regenerate" : "Generate Summary"}
         </Button>
       </div>
-      <p className="text-muted-foreground text-sm">Disabled for now for testing.</p>
       {error && <p className="text-destructive text-sm">{error}</p>}
       {summary && <p className="text-sm whitespace-pre-wrap">{summary}</p>}
     </Card>

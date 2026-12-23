@@ -8,6 +8,7 @@ import { auth } from "@/lib/auth";
 import { db } from "@/db";
 import { teamMembers, rescueCoPlanEnum, rescueCoDurationEnum } from "@/db/schema";
 import { s3, S3_BUCKET } from "@/lib/s3";
+import { requireAdminOrDev } from "@/lib/auth-roles";
 
 const PERSONAL_INFO_FIELDS = [
   "nickname",
@@ -61,10 +62,7 @@ export async function updateTeamMemberPersonalInfo(memberId: number, formData: F
 }
 
 export async function addTeamMember(formData: FormData) {
-  const session = await auth.api.getSession({ headers: await headers() });
-  if (!session) {
-    throw new Error("Not authenticated.");
-  }
+  await requireAdminOrDev();
 
   const name = formData.get("name");
   const surname = formData.get("surname");

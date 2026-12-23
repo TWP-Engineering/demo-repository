@@ -19,13 +19,7 @@ import {
 import { s3, S3_BUCKET } from "@/lib/s3";
 import { generateReviewSummary } from "@/lib/review-summary";
 import { getReviewerScope, canAccessTeamMember } from "@/lib/reviewer-scope";
-
-async function requireAdmin() {
-  const session = await auth.api.getSession({ headers: await headers() });
-  if (!session || session.user.role !== "admin") {
-    throw new Error("Not authorized.");
-  }
-}
+import { requireAdminOrDev } from "@/lib/auth-roles";
 
 // Admins can act on anyone; a manager (per reviewer-scope.ts) only on their
 // own reports.
@@ -182,10 +176,10 @@ export async function deleteTeamMemberDocument(formData: FormData) {
 }
 
 // Who manages whom is an org-structure decision, not something a manager
-// should be able to set for themselves - admin-only, unlike the rest of this
-// file's review/plan/document actions.
+// should be able to set for themselves - admin/dev-only, unlike the rest of
+// this file's review/plan/document actions.
 export async function setTeamMemberManager(teamMemberId: number, managerId: number | null) {
-  await requireAdmin();
+  await requireAdminOrDev();
 
   if (!Number.isInteger(teamMemberId)) {
     throw new Error("Invalid team member.");
@@ -203,7 +197,7 @@ export async function generateMemberSummary(teamMemberId: number): Promise<strin
   if (!Number.isInteger(teamMemberId)) {
     throw new Error("Invalid team member.");
   }
-  await requireReviewAccess(teamMemberId);
+  await requireAdminOrDev();
 
   const [[member], memberReviews, memberPlans, memberFeedback] = await Promise.all([
     db.select().from(teamMembers).where(eq(teamMembers.id, teamMemberId)),

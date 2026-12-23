@@ -24,6 +24,7 @@ import { ManagerAssignment } from "@/components/manager-assignment";
 export default async function TeamMemberProfilePage({ params }: { params: Promise<{ memberId: string }> }) {
   const session = await auth.api.getSession({ headers: await headers() });
   const scope = await getReviewerScope(session);
+  const canUseAiSummary = scope.kind === "admin" || session?.user.role === "dev";
 
   const memberId = Number((await params).memberId);
   if (!Number.isInteger(memberId)) notFound();
@@ -97,7 +98,7 @@ export default async function TeamMemberProfilePage({ params }: { params: Promis
         <p className="text-muted-foreground text-sm">{member.role ?? "No role on record"}</p>
       </div>
 
-      <AiSummaryCard teamMemberId={member.id} />
+      {canUseAiSummary && <AiSummaryCard teamMemberId={member.id} />}
 
       <Card className="flex flex-wrap items-center gap-6 p-4">
         <div>

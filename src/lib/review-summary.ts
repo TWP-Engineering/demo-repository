@@ -3,9 +3,12 @@ import { generateText } from "ai";
 import { serverEnv } from "@/env/server";
 import { formatDisplayDate } from "@/lib/utils";
 
-// Small, fast model - this is a short internal summary, not a task that
-// needs a frontier model. Swap here if quality isn't good enough in practice.
-const SUMMARY_MODEL = "anthropic/claude-haiku-5-5";
+// Small, fast model writes the first draft - this is a short internal
+// summary, not a task that needs a frontier model. A slightly stronger model
+// then checks that draft against the same source facts before it's shown to
+// anyone, to catch anything invented or misstated.
+const DRAFT_MODEL = "anthropic/claude-haiku-5-5";
+const VERIFY_MODEL = "anthropic/claude-sonnet-5-6";
 
 export type ReviewSummaryInput = {
   member: { name: string; surname: string; role: string | null };
@@ -33,15 +36,48 @@ export async function generateReviewSummary(input: ReviewSummaryInput): Promise<
     throw new Error("There's nothing to summarize yet - add a review, development plan, or expedition feedback first.");
   }
 
-  const { text } = await generateText({
-    model: SUMMARY_MODEL,
-    prompt: buildPrompt(input),
+  const facts = buildFactSheet(input);
+
+  const { text: draft } = await generateText({
+    model: DRAFT_MODEL,
+    prompt: buildDraftPrompt(facts),
   });
 
-  return text;
+  const { text: verified } = await generateText({
+    model: VERIFY_MODEL,
+    prompt: buildVerificationPrompt(facts, draft),
+  });
+
+  return verified;
 }
 
-function buildPrompt({ member, reviews, developmentPlans, expeditionFeedback }: ReviewSummaryInput): string {
+function buildDraftPrompt(facts: string): string {
+  return [
+    "You are summarizing an internal staff performance record for that person's manager.",
+    "Write a concise plain-language summary (3-6 sentences) covering their review history, development plan status, and any post-expedition feedback.",
+    "Only use the facts given below - never invent reviewers, dates, ratings, expeditions, or outcomes that aren't present.",
+    "",
+    facts,
+  ].join("\n");
+}
+
+function buildVerificationPrompt(facts: string, draft: string): string {
+  return [
+    "You are fact-checking a short internal performance summary against its source records before it reaches a manager.",
+    "Check every claim in the draft below against the source records: every reviewer, date, rating, expedition, and outcome it mentions must actually appear there.",
+    "If you find anything invented, wrong, or unsupported, correct it. If a claim can't be verified from the records, remove it rather than guess.",
+    "If the draft is already fully accurate, return it unchanged.",
+    "Return only the corrected summary text - no preamble, no explanation of what you changed.",
+    "",
+    "Source records:",
+    facts,
+    "",
+    "Draft summary to check:",
+    draft,
+  ].join("\n");
+}
+
+function buildFactSheet({ member, reviews, developmentPlans, expeditionFeedback }: ReviewSummaryInput): string {
   const reviewLines = reviews.length
     ? reviews
         .map((r) => {
@@ -71,10 +107,6 @@ function buildPrompt({ member, reviews, developmentPlans, expeditionFeedback }: 
     : "(none on record)";
 
   return [
-    "You are summarizing an internal staff performance record for that person's manager.",
-    "Write a concise plain-language summary (3-6 sentences) covering their review history, development plan status, and any post-expedition feedback.",
-    "Only use the facts given below - never invent reviewers, dates, ratings, expeditions, or outcomes that aren't present.",
-    "",
     `Team member: ${member.name} ${member.surname}${member.role ? ` (${member.role})` : ""}`,
     "",
     "Performance reviews:",
