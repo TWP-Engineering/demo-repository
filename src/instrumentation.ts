@@ -4,17 +4,16 @@ export async function register() {
   const { startFleetAlertScheduler } = await import("@/lib/fleet-alerts-scheduler");
   startFleetAlertScheduler();
 
-  const { startReviewAlertScheduler } = await import("@/lib/review-alerts-scheduler");
-  startReviewAlertScheduler();
-
   const { startExpeditionEmailScheduler } = await import("@/lib/expedition-email-scheduler");
   startExpeditionEmailScheduler();
 
-  const { startContractAlertScheduler } = await import("@/lib/contract-alerts-scheduler");
-  startContractAlertScheduler();
-
   const { startRescueInsuranceAlertScheduler } = await import("@/lib/rescue-insurance-alerts-scheduler");
   startRescueInsuranceAlertScheduler();
+
+  // Performance review and work contract alerts are temporarily disabled for
+  // the Hetzner cutover - re-enable by restoring the startReviewAlertScheduler()
+  // and startContractAlertScheduler() calls (and their imports) below once the
+  // cutover is verified.
 
   // Expedition sheet sync is temporarily disabled - re-enable by restoring
   // the startExpeditionSyncScheduler() call below once manual edits/deletes
