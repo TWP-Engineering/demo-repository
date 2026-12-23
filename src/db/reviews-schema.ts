@@ -11,12 +11,13 @@ export const teamDocumentTypeEnum = pgEnum("team_document_type", [
 ]);
 export const expeditionFeedbackRoleEnum = pgEnum("expedition_feedback_role", ["Expedition Lead", "Research Lead"]);
 
-// Matches "Performance Review Structure.docx" exactly - the four tiers
-// every review line item is rated against.
+// Matches the tiers actually used across real TWP review documents
+// (donor-side and operations-side), normalized to a consistent casing.
 export const reviewRatingEnum = pgEnum("review_rating", [
-  "Excelling",
+  "Excellent",
+  "Very Good",
   "Good",
-  "Underperforming",
+  "Mixed",
   "Significant Issues",
 ]);
 

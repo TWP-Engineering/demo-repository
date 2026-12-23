@@ -52,6 +52,8 @@ next-env.d.ts
 
 .agent_core/**/.DS_Store
 
+.env*
+
 # Agent Core state
 !.agent_core/
 !.agent_core/**
@@ -59,4 +61,3 @@ next-env.d.ts
 .agent_core/tmp/**
 .cache/pycache/
 .cache/pycache/**
-.env*

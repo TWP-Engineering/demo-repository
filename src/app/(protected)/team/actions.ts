@@ -30,6 +30,11 @@ function optionalString(value: FormDataEntryValue | null): string | null {
 }
 
 export async function updateTeamMemberPersonalInfo(memberId: number, formData: FormData) {
+  const session = await auth.api.getSession({ headers: await headers() });
+  if (!session) {
+    throw new Error("Not authenticated.");
+  }
+
   if (!Number.isInteger(memberId)) {
     throw new Error("Invalid team member.");
   }
@@ -56,6 +61,11 @@ export async function updateTeamMemberPersonalInfo(memberId: number, formData: F
 }
 
 export async function addTeamMember(formData: FormData) {
+  const session = await auth.api.getSession({ headers: await headers() });
+  if (!session) {
+    throw new Error("Not authenticated.");
+  }
+
   const name = formData.get("name");
   const surname = formData.get("surname");
 

@@ -181,6 +181,8 @@ export default async function TeamMemberProfilePage({ params }: { params: Promis
         }))}
         workContractSignedDate={member.workContractSignedDate}
         rescueCoExpiryDate={member.rescueCoExpiryDate}
+        passportNumber={member.passportNumber}
+        passportExpiry={member.passportExpiry}
       />
 
       <ExpeditionFeedbackCard
@@ -201,9 +203,10 @@ export default async function TeamMemberProfilePage({ params }: { params: Promis
 }
 
 const RATING_BADGE_CLASS: Record<string, string> = {
-  Excelling: "bg-emerald-600 text-white",
-  Good: "bg-emerald-600/70 text-white",
-  Underperforming: "bg-orange-500 text-black",
+  Excellent: "bg-emerald-600 text-white",
+  "Very Good": "bg-emerald-600/70 text-white",
+  Good: "bg-emerald-600/50 text-white",
+  Mixed: "bg-orange-500 text-black",
   "Significant Issues": "bg-destructive text-white",
 };
 

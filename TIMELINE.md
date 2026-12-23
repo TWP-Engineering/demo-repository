@@ -635,3 +635,109 @@ promotions, fell back to plain `git merge --ff-only` + `git push` for each
 hop instead, with explicit user confirmation first each time - a deliberate,
 occasional exception to the project's normal "use the harness for
 promotions" rule, not a new default.
+
+## 21. Hostinger -> Hetzner production migration: data, env vars, and a broken deploy pipeline (2026-12-16)
+
+William is migrating the live production app off the old Hostinger VPS
+(built and managed by a colleague's friend, access never previously held)
+onto the already-provisioned Hetzner + Dokploy server from session 19-20.
+This session did the actual data migration and got a real deploy working
+end-to-end.
+
+**Access:**
+
+- Generated a new dedicated, passphrase-free SSH key pair
+  (`~/.ssh/id_ed25519_hostinger`) for this one purpose, following the same
+  per-server-key convention as the existing Hetzner automation key. The
+  colleague's friend added the public key to `root` on the Hostinger box
+  (`187.124.112.200` / `srv1630209.hstgr.cloud`); root access confirmed
+  working.
+- **Flagged to William before going further:** this Hostinger server is not
+  dedicated to TWP - it's a shared Dokploy host also running several
+  unrelated clients' apps and databases (`umbono-dashboard`, `urbaniq`,
+  `walt-procurement`, `middelman`, `betterisk-uwrite`, `puttcup`, `buffer`).
+  Root access technically reaches all of them; scoped every action strictly
+  to the two TWP containers (`twpoperations-twpoperationsdashboard-x2or0h`
+  app, `twpoperations-twpdb-ghbg0d` Postgres 18 db) and never inspected the
+  others.
+
+**Database migration:**
+
+- Read the real production env vars directly off the running app
+  container (`docker inspect ... Config.Env`) rather than hunting for a
+  `.env` file on disk - got `DATABASE_URL`, `BETTER_AUTH_SECRET`,
+  `S3_ACCESS_KEY_ID`/`S3_SECRET_ACCESS_KEY`/`S3_ENDPOINT_URL_S3` (Tigris,
+  `t3.storage.dev`), `RESEND_API_KEY`, `EMAIL_FROM`/`EMAIL_REPLY_TO`, and
+  the admin seed credentials.
+- `pg_dump --format=custom` of the live `twp-db` database straight into the
+  session scratchpad (never written into the repo or anywhere shared), then
+  `scp`'d to the Hetzner server and deleted from both machines once
+  restored.
+- On the Hetzner side, the Dokploy project already had an unused placeholder
+  Postgres service (named "Trunk" by Dokploy's onboarding wizard, never
+  deployed). Renamed it to "TWP Operations DB", deployed it, and set a
+  **freshly generated** strong password on it (not a copy of the old
+  server's weak `twppassword2026`).
+- Restored the dump with `pg_restore --no-owner --no-acl` (strips the old
+  server's `admin` role ownership, which doesn't exist on the new db).
+  Verified real data landed: 20 tables, including `team_members` (76),
+  `vehicles` (21), `toolkit_checklist_items` (3416),
+  `vehicle_checklist_items` (1805), `user` (6), etc.
+
+**App configuration and a build-breaking bug:**
+
+- Found the Dokploy Application ("TWP Dashboard Source Code") was already
+  connected to the right repo/branch (`demo-repository`, `main`) from
+  session 19, but still only had placeholder env vars (`NODE_ENV`, `PORT`).
+  Set the full real list (new `DATABASE_URL` pointed at the renamed db,
+  plus the S3/Resend/auth-secret values read off the old server) and
+  deployed.
+- **Deploy failed:** `npm run build` crashed with `FATAL ERROR: Ineffective
+  mark-compacts near heap limit - JavaScript heap out of memory` during the
+  TypeScript type-check step, even though the Hetzner box had 5.9GB free -
+  Node's default V8 heap ceiling (~2GB) is just too low for this project's
+  build, and the Dockerfile never raised it.
+- Asked William how to land the fix rather than guessing; he chose a direct
+  hotfix to `main` over the normal `dev -> test -> main` promotion flow,
+  since it was purely unblocking a broken build, not a feature change.
+  Safely stashed (`git stash push -u`) the unrelated WIP already sitting on
+  `dev` (`.gitignore`, the reviews page, team actions, team-documents-card,
+  the new untracked `src/lib/passport-status.ts`) before switching branches,
+  so none of that in-progress work was touched; restored it via `stash pop`
+  immediately after. Added one line to the Dockerfile's builder stage
+  (`ENV NODE_OPTIONS=--max-old-space-size=6144`) and pushed straight to
+  `main` (`d871f67`).
+- Redeploy succeeded: build completed, migrations ran
+  (`node scripts/migrate.mjs`), `next start` came up clean
+  (`✓ Ready in 182ms`).
+
+**A second, unrelated pre-existing bug found while verifying:**
+
+- With no domain attached yet, tried to verify the running app by adding a
+  temporary test domain (`77-42-83-175.sslip.io`, via Dokploy's Domains tab,
+  HTTP only, no DNS record needed) - got a bare Traefik 404 with no router
+  matched.
+- Root-caused it: Dokploy's Traefik instance uses file-based dynamic config
+  (`/etc/dokploy/traefik/dynamic/*.yml`), and one of its own
+  Dokploy-generated files (`dokploy.yml`, for routing to the Dokploy
+  dashboard itself) had an invalid `routers: {}` (empty-map) key, which
+  Traefik's file provider can't merge (`routers cannot be a standalone
+  element`). This error had been silently failing **every file in the
+  provider, for every app on the box, since the server was first set up on
+  2026-12-02** - meaning no Dokploy-managed domain routing had ever actually
+  worked on this server, a pre-existing issue unrelated to this migration
+  but blocking the ability to verify it.
+- Fixed by removing the empty `routers: {}` key from `dokploy.yml` (kept a
+  `.bak` copy first) and restarting the `dokploy-traefik` container to force
+  a clean reload. Confirmed clean: no more parse errors in Traefik's logs.
+- Verified end-to-end over the test domain: `curl` returned `200 OK` with
+  `<title>TWP Dashboard</title>` - real app, real data, correctly routed.
+
+**Status / next steps:** Paused here at William's request so he can verify
+the app himself against the test URL before anything touches the real
+domain or GoDaddy DNS. Once confirmed: attach the real domain
+(`thewildernessprojectoperations.org`) in Dokploy with HTTPS enabled
+(Traefik auto-issues Let's Encrypt), then cut GoDaddy DNS from the
+Hostinger IP (`187.124.112.200`) to the Hetzner IP (`77.42.83.175`), and
+eventually decommission the old Hostinger deployment (leaving the other
+tenants on that shared box untouched).

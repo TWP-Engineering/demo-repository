@@ -21,6 +21,7 @@ import { formatDisplayDate } from "@/lib/utils";
 import { uploadTeamMemberDocument, deleteTeamMemberDocument } from "@/app/(protected)/reviews/actions";
 import { contractStatus, contractStatusBadgeClassName } from "@/lib/contract-status";
 import { rescueInsuranceStatus, rescueInsuranceStatusBadgeClassName } from "@/lib/rescue-insurance-status";
+import { passportStatus, passportStatusBadgeClassName } from "@/lib/passport-status";
 
 const DOCUMENT_TYPES = ["Performance Review", "SOP", "Health & Safety Policy", "Other"] as const;
 type DocumentType = (typeof DOCUMENT_TYPES)[number];
@@ -40,14 +41,19 @@ export function TeamDocumentsCard({
   documents,
   workContractSignedDate,
   rescueCoExpiryDate,
+  passportNumber,
+  passportExpiry,
 }: {
   teamMemberId: number;
   documents: TeamMemberDocument[];
   workContractSignedDate: string | null;
   rescueCoExpiryDate: string | null;
+  passportNumber: string | null;
+  passportExpiry: string | null;
 }) {
   const status = contractStatus(workContractSignedDate);
   const insuranceStatus = rescueInsuranceStatus(rescueCoExpiryDate);
+  const passport = passportStatus(passportExpiry);
 
   return (
     <Card className="space-y-3 p-4">
@@ -62,8 +68,18 @@ export function TeamDocumentsCard({
             <span className="text-muted-foreground">Rescue Insurance:</span>
             <Badge className={rescueInsuranceStatusBadgeClassName(insuranceStatus)}>{insuranceStatus}</Badge>
           </div>
+          <div className="flex items-center gap-2">
+            <span className="text-muted-foreground">Passport:</span>
+            <Badge className={passportStatusBadgeClassName(passport)}>{passport}</Badge>
+          </div>
         </div>
       </div>
+      {(passportNumber || passportExpiry) && (
+        <p className="text-muted-foreground text-sm">
+          {passportNumber ? `# ${passportNumber}` : "No number on record"}
+          {passportExpiry ? ` · expires ${passportExpiry}` : ""}
+        </p>
+      )}
       {documents.length === 0 ? (
         <p className="text-muted-foreground text-sm">No documents uploaded yet.</p>
       ) : (

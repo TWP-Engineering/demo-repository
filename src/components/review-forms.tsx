@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Dialog, DialogTrigger, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { createReview, createDevelopmentPlan } from "@/app/(protected)/reviews/actions";
 
-export const REVIEW_RATINGS = ["Excelling", "Good", "Underperforming", "Significant Issues"] as const;
+export const REVIEW_RATINGS = ["Excellent", "Very Good", "Good", "Mixed", "Significant Issues"] as const;
 
 type LineItem = { category: string; competency: string; rating: string; comments: string };
 
@@ -120,7 +120,7 @@ export function AddReviewForm({ teamMemberId }: { teamMemberId: number }) {
             </div>
             {lineItems.length === 0 && (
               <p className="text-muted-foreground text-sm">
-                No categories yet - e.g. &quot;Research&quot; / &quot;Process&quot;, rated Good/Excelling/etc.
+                No categories yet - e.g. &quot;Research&quot; / &quot;Process&quot;, rated Good/Mixed/etc.
               </p>
             )}
             {lineItems.map((item, i) => (
