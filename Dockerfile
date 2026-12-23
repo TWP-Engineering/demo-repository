@@ -14,6 +14,9 @@ ENV NEXT_TELEMETRY_DISABLED=1
 # available at image build time - schema validation runs on module import,
 # so it must be skipped here and left to run for real when the server starts.
 ENV SKIP_ENV_VALIDATION=1
+# Default V8 heap ceiling is too low for this project's type-check step on
+# memory-constrained build hosts, causing OOM crashes mid-build.
+ENV NODE_OPTIONS=--max-old-space-size=6144
 RUN npm run build
 
 FROM base AS runner
