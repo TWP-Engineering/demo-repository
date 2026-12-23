@@ -741,3 +741,105 @@ domain or GoDaddy DNS. Once confirmed: attach the real domain
 Hostinger IP (`187.124.112.200`) to the Hetzner IP (`77.42.83.175`), and
 eventually decommission the old Hostinger deployment (leaving the other
 tenants on that shared box untouched).
+
+## 22. Real review data, admin/dev permissions, AI summary guardrails, alert routing (2026-12-23)
+
+**Real rating scale + real review data:**
+
+- Replaced the placeholder 4-tier `review_rating` enum (`Excelling` / `Good`
+  / `Underperforming` / `Significant Issues`) with the 5-tier scale actually
+  used across real TWP review documents (`Excellent` / `Very Good` / `Good`
+  / `Mixed` / `Significant Issues`) - migration `0048`, hand-edited to a
+  defensive `CASE`-mapped data migration (moot here since the table was
+  empty, but safe regardless).
+- Populated **20 real performance reviews (385 line items)**: Taio Veitch
+  (from David Oliver's shared "2026 Performance Reviews" Drive folder) plus
+  19 Operations-team members (from Johan's "Ops Perfomance & Development"
+  Google Sheet). Confirmed production's `reviews`/`review_line_items` were
+  completely empty beforehand - pure population, no cleanup needed.
+- Three open items recorded in a **local, untracked**
+  `REVIEW_DATA_OPEN_QUESTIONS.md` (deliberately not committed - names real
+  people's review data) rather than guessed: Taio's reviewer name
+  (`Sharon Petrie`) is inferred from context, not an explicit byline; two
+  ops-team boat captains ("Vincent"/"Earnest Kainyani" in Johan's sheet)
+  couldn't be confidently matched to the roster's "Ifunga"/"Sikuli Kainyani"
+  and were left out entirely; and 5 people had an older, less-structured
+  review column in the same sheet that was deliberately not imported
+  alongside the newer structured one.
+
+**Deploy pipeline finding:** Dokploy's GitHub webhook URL is configured as
+`http://localhost:13000/...` instead of the server's real address, so
+push-triggered auto-deploy has never actually fired. Every deploy this
+session used the Dokploy dashboard's manual Deploy button instead (via SSH
+tunnel to the locked-down port 3000, same as session 20). Still unfixed -
+flagged to William as a follow-up.
+
+**Branch reunification:** `main` kept independently advancing (the session-21
+build-heap hotfix, then later Dokploy UI promotions) past what `dev`/`test`
+had, since there's no PR-based promotion here (no `GITHUB_TOKEN`). Repeated
+the same manual pattern each time a promotion was needed: merge the
+destination's tip into the source branch first (reunify), then fast-forward
+the destination to match, for both `dev -> test` and `test -> main`.
+
+**Admin/dev permission tier:** Introduced a `dev` role alongside `admin`
+(`src/lib/auth-roles.ts`'s `requireAdminOrDev()`) for people like William who
+need admin-level access to specific actions without being a full admin.
+Applied to two things: assigning a team member's manager (previously
+admin-only) and adding a new team-roster entry (previously had **no role
+check at all** - any logged-in user could add one). Set William's own
+account to `role = "dev"` in production.
+
+**AI Summary - enabled, gated, and fact-checked:** The card had been
+hard-disabled since session 6 ("Disabled for now for testing"). This session:
+turned it on, but hidden entirely (not just disabled) for anyone who isn't
+`admin` or `dev`; changed the output format from 3-6 sentences of prose to
+4-6 short bullet points; and - since nothing previously checked the model's
+output was actually accurate - added a second pass: a small model (Haiku)
+still drafts the summary, then a stronger model (Sonnet) fact-checks every
+claim in that draft against the same source records and corrects or removes
+anything invented or unsupported before it's shown to anyone.
+
+**Review/contract alert routing:** Discovered the review-due and
+contract-renewal email alerts (built in session 20/21, running on the same
+6-hour in-process schedule as the other alerts) had **zero recipients
+configured** for their trigger types in production - so anyone without a
+manager assigned got no reminder at all, silently. Seeded the "Performance
+Reviews"/"Work Contracts" mailing lists with the admin/dev accounts
+(`johan@`, `william@`, `david@thewildernessproject.org`) and changed the
+routing so admins are always cc'd alongside the assigned manager, not just a
+fallback when no manager exists.
+
+- This immediately fired for real: Taio Veitch's review-overdue alert went
+  out to exactly those three people the moment the seeded list went live.
+  Traced the exact recipients after the fact via `team_members
+  .review_alert_sent_for_due_date` (the dedup marker) plus the known seeding
+  timeline, confirmed it couldn't have gone out before the mailing list was
+  seeded (empty recipients = skipped send, no dedup marker set). Emailed
+  Johan and David Garrett to clarify it was test noise from today's data
+  work, not a real HR flag.
+- Then temporarily disabled both schedulers in `instrumentation.ts` ahead of
+  the Hetzner cutover work below, matching the existing
+  disabled-with-a-comment pattern already used for the expedition-sync
+  scheduler. Fleet/license-disc, rescue-insurance, and expedition-email
+  alerts were left running.
+
+**Important correction mid-session:** `thewildernessprojectoperations.org`
+still resolves to the old Hostinger IP (`187.124.112.200`) - every "site is
+up" check run against that domain earlier in this session was actually
+testing Hostinger, not any of the Hetzner deploys being made. Confirmed via
+Dokploy's Domains tab that no real domain is attached to the Hetzner
+Application yet - it's still only reachable at the session-21 test address
+`http://77-42-83-175.sslip.io`. Verified this session's changes didn't
+regress anything else without logging into production: diffed the full
+session's changes against the pre-session baseline (only review/team-
+permission/alert files touched), ran a full `next build` across every route
+clean, and checked production container logs for errors after each deploy -
+all clean. Did not attempt to click through the authenticated UI (Team,
+Fleet, Calendar, Expeditions) directly, since that needs a real login and
+entering production credentials isn't something to do solo.
+
+**Status / next steps:** Waiting on William to manually verify the old tabs
+himself against `http://77-42-83-175.sslip.io`, then decide whether to
+attach the real domain in Dokploy now (safe prep, no live-traffic effect
+until DNS changes) versus handling the GoDaddy DNS cutover directly. Once
+cutover is verified, re-enable the review/contract alert schedulers.
