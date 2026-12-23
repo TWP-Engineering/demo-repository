@@ -20,3 +20,13 @@ export async function resolveManagerOrFallbackRecipients(managerId: number | nul
   const [manager] = await db.select({ email: teamMembers.email }).from(teamMembers).where(eq(teamMembers.id, managerId));
   return manager?.email ? [manager.email] : fallback;
 }
+
+// For review and contract alerts, admins always want to know - unlike the
+// manager-or-fallback triggers above, this sends to the manager (when
+// assigned) *and* the trigger's mailing list, not one or the other.
+export async function resolveManagerAndAdminRecipients(managerId: number | null, adminRecipients: string[]): Promise<string[]> {
+  const [manager] = managerId
+    ? await db.select({ email: teamMembers.email }).from(teamMembers).where(eq(teamMembers.id, managerId))
+    : [];
+  return Array.from(new Set([manager?.email, ...adminRecipients].filter((email): email is string => Boolean(email))));
+}

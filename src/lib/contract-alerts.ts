@@ -5,7 +5,7 @@ import { db } from "@/db";
 import { teamMembers } from "@/db/schema";
 import { sendEmail } from "@/emails/server";
 import { serverEnv } from "@/env/server";
-import { getAlertRecipients, resolveManagerOrFallbackRecipients } from "@/lib/alert-recipients";
+import { getAlertRecipients, resolveManagerAndAdminRecipients } from "@/lib/alert-recipients";
 import { daysUntil, formatDisplayDate } from "@/lib/utils";
 import { workContractRenewalDate } from "@/lib/team-contracts";
 import { contractStatus } from "@/lib/contract-status";
@@ -13,7 +13,7 @@ import { ContractRenewalEmail } from "@/emails/templates/contract-renewal-email"
 
 export async function checkAndSendContractAlerts() {
   const candidates = await db.select().from(teamMembers).where(isNotNull(teamMembers.workContractSignedDate));
-  const fallbackRecipients = await getAlertRecipients("Work Contracts");
+  const adminRecipients = await getAlertRecipients("Work Contracts");
 
   let sent = 0;
 
@@ -25,7 +25,7 @@ export async function checkAndSendContractAlerts() {
     if (status !== "Due soon" && status !== "Overdue") continue;
     if (member.contractAlertSentForDueDate === renewal) continue;
 
-    const recipients = await resolveManagerOrFallbackRecipients(member.managerId, fallbackRecipients);
+    const recipients = await resolveManagerAndAdminRecipients(member.managerId, adminRecipients);
     if (recipients.length === 0) continue;
 
     try {

@@ -54,7 +54,7 @@ export async function generateReviewSummary(input: ReviewSummaryInput): Promise<
 function buildDraftPrompt(facts: string): string {
   return [
     "You are summarizing an internal staff performance record for that person's manager.",
-    "Write a concise plain-language summary (3-6 sentences) covering their review history, development plan status, and any post-expedition feedback.",
+    "Write 4-6 short bullet points (one line each, starting with \"- \") covering their review history, development plan status, and any post-expedition feedback. No intro, no headings, no closing remarks - just the bullets.",
     "Only use the facts given below - never invent reviewers, dates, ratings, expeditions, or outcomes that aren't present.",
     "",
     facts,
@@ -67,7 +67,7 @@ function buildVerificationPrompt(facts: string, draft: string): string {
     "Check every claim in the draft below against the source records: every reviewer, date, rating, expedition, and outcome it mentions must actually appear there.",
     "If you find anything invented, wrong, or unsupported, correct it. If a claim can't be verified from the records, remove it rather than guess.",
     "If the draft is already fully accurate, return it unchanged.",
-    "Return only the corrected summary text - no preamble, no explanation of what you changed.",
+    "Keep the same bullet-point format (one line each, starting with \"- \"). Return only the corrected bullets - no preamble, no explanation of what you changed.",
     "",
     "Source records:",
     facts,

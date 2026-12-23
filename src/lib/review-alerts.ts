@@ -6,14 +6,14 @@ import { teamMembers } from "@/db/schema";
 import { reviews } from "@/db/reviews-schema";
 import { sendEmail } from "@/emails/server";
 import { serverEnv } from "@/env/server";
-import { getAlertRecipients, resolveManagerOrFallbackRecipients } from "@/lib/alert-recipients";
+import { getAlertRecipients, resolveManagerAndAdminRecipients } from "@/lib/alert-recipients";
 import { daysUntil, formatDisplayDate } from "@/lib/utils";
 import { nextReviewDue, reviewStatus } from "@/lib/review-status";
 import { ReviewReminderEmail } from "@/emails/templates/review-reminder-email";
 
 export async function checkAndSendReviewAlerts() {
   const members = await db.select().from(teamMembers);
-  const fallbackRecipients = await getAlertRecipients("Performance Reviews");
+  const adminRecipients = await getAlertRecipients("Performance Reviews");
 
   let sent = 0;
 
@@ -32,7 +32,7 @@ export async function checkAndSendReviewAlerts() {
     if (status !== "Due soon" && status !== "Overdue") continue;
     if (member.reviewAlertSentForDueDate === due) continue;
 
-    const recipients = await resolveManagerOrFallbackRecipients(member.managerId, fallbackRecipients);
+    const recipients = await resolveManagerAndAdminRecipients(member.managerId, adminRecipients);
     if (recipients.length === 0) continue;
 
     try {
