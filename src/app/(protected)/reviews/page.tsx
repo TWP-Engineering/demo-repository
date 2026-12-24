@@ -9,6 +9,8 @@ import { formatDisplayDate } from "@/lib/utils";
 import { nextReviewDue, reviewStatus } from "@/lib/review-status";
 import { getReviewerScope } from "@/lib/reviewer-scope";
 import { ReviewsTable, type ReviewsTableRow } from "@/components/reviews-table";
+import { ReviewsHistory, type ReviewHistoryRow } from "@/components/reviews-history";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 
 export default async function ReviewsPage() {
   const session = await auth.api.getSession({ headers: await headers() });
@@ -17,7 +19,7 @@ export default async function ReviewsPage() {
     redirect("/dashboard");
   }
 
-  const [members, allReviews, allMembers] = await Promise.all([
+  const [members, allMembers] = await Promise.all([
     scope.kind === "admin"
       ? db.select().from(teamMembers).orderBy(asc(teamMembers.surname), asc(teamMembers.name))
       : db
@@ -25,9 +27,17 @@ export default async function ReviewsPage() {
           .from(teamMembers)
           .where(inArray(teamMembers.id, scope.managedTeamMemberIds))
           .orderBy(asc(teamMembers.surname), asc(teamMembers.name)),
-    db.select().from(reviews).orderBy(desc(reviews.reviewDate)),
     db.select({ id: teamMembers.id, name: teamMembers.name, surname: teamMembers.surname }).from(teamMembers),
   ]);
+
+  const memberIds = members.map((m) => m.id);
+  const allReviews = memberIds.length
+    ? await db.query.reviews.findMany({
+        where: inArray(reviews.teamMemberId, memberIds),
+        orderBy: desc(reviews.reviewDate),
+        with: { lineItems: true },
+      })
+    : [];
 
   const reviewsByMember = new Map<number, typeof allReviews>();
   for (const r of allReviews) {
@@ -37,6 +47,16 @@ export default async function ReviewsPage() {
   }
 
   const nameById = new Map(allMembers.map((m) => [m.id, `${m.name} ${m.surname}`]));
+
+  const historyRows: ReviewHistoryRow[] = allReviews.map((r) => ({
+    id: r.id,
+    teamMemberId: r.teamMemberId,
+    fullName: nameById.get(r.teamMemberId) ?? "—",
+    reviewDate: r.reviewDate,
+    reviewerName: r.reviewerName,
+    notes: r.notes,
+    lineItems: r.lineItems,
+  }));
 
   const rows: ReviewsTableRow[] = members.map((member) => {
     const memberReviews = reviewsByMember.get(member.id) ?? [];
@@ -64,7 +84,18 @@ export default async function ReviewsPage() {
         </p>
       </div>
 
-      <ReviewsTable rows={rows} />
+      <Tabs defaultValue="overview">
+        <TabsList>
+          <TabsTrigger value="overview">Overview</TabsTrigger>
+          <TabsTrigger value="history">History</TabsTrigger>
+        </TabsList>
+        <TabsContent value="overview">
+          <ReviewsTable rows={rows} />
+        </TabsContent>
+        <TabsContent value="history">
+          <ReviewsHistory rows={historyRows} />
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }
