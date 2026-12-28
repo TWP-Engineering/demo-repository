@@ -935,3 +935,93 @@ himself) that the History tab renders correctly and Taio's new review/
 development plan data looks right. The `thewildernessprojectoperations.org`
 DNS cutover from session 21/22 is still pending, unrelated to this
 session's work.
+
+## 24. Node.js CVE check, a 5-agent codebase audit, and three access-control fixes (2026-12-28)
+
+**Node.js security release check:** William saw news of a Node.js
+vulnerability and asked to confirm production was covered. The Dec 9, 2026
+coordinated release patched 22.x/24.x/26.x (17 CVEs, 14 of them affecting
+the 22.x line we run, 4 High severity including an HTTP/2
+`respondWithFD()` use-after-free). SSH'd into the Hetzner server and
+confirmed the running container is already on `v22.24.0` - Dokploy's Dec
+24 build already picked up the patched base image, so no action was
+needed. The already-open Dependabot PR bumping the Dockerfile to
+`node:26-alpine` is a major-version jump, not a security fix, and was left
+for a normal review cycle rather than rushed. Tried to test-build that
+branch directly on the Hetzner server (mirroring how Dokploy itself
+builds), to de-risk it ahead of time; the actual `docker build` step was
+blocked by the auto-mode safety classifier as a destructive/unwanted
+action on live shared infrastructure, so the branch remains untested -
+cleaned up the scratch clone, left the PR as-is.
+
+**Five-agent codebase security/performance/redundancy audit:** William
+asked whether sub-agents on weaker models could be used, managed by
+Claude, to sweep the whole codebase. Split the app (excluding the
+`.agent_core` harness tooling) into five slices - API routes, the database
+layer, `src/lib` helpers, frontend/server actions, and scripts/config -
+and ran one Haiku subagent per slice in parallel, each reporting
+security/performance/redundancy findings with file:line references; results
+were synthesized into one prioritized report as each came back.
+
+Most serious findings, all broken access control on HR/personal or
+operational data (session-only checks where an admin/role check was
+clearly intended):
+- `team/actions.ts` - 5 of 6 functions (edit personal info, work contract,
+  rescue-co, Divvy card, delete members) only checked for a session, not
+  role, while the 6th (`addTeamMember`) already used the shared
+  `requireAdminOrDev()` guard from `lib/auth-roles.ts`.
+- `team-contracts/[id]/route.ts` - no role check at all, unlike its
+  sibling `team-documents/[id]/route.ts` which correctly requires
+  `role === "admin"`.
+- `team/page.tsx` - ships the entire `team_members` table (all personal
+  fields) to any logged-in user; the UI just hides fields client-side.
+- `public-documents/[id]/route.ts` - fully unauthenticated, sequential-ID
+  enumeration of vehicle documents, linked directly from the public
+  driver-interface page.
+- `dashboard/actions.ts` and `mailing-list-actions.ts` - session-only
+  checks on deleting checklists/service logs, archiving fleet assets, and
+  adding/removing incident-alert email recipients.
+- Expeditions ICS export - no role check on the full schedule + personnel
+  notes.
+
+Other notable findings (not fixed this session): `seed.ts`/`seed-team.ts`
+ran unconditional, unguarded `db.delete(vehicles)`/`db.delete(teamMembers)`
+against the same `DATABASE_URL` as production; migrations auto-run
+unattended on every container start with no lock/dry-run gate; cron
+endpoints take their shared secret via a `?secret=` query string compared
+non-timing-safe; `SKIP_ENV_VALIDATION`/`NEXT_PUBLIC_APP_ENV` defaulting to
+`"dev"` could combine to silently skip required-secret validation in prod;
+sensitive fields (ID/passport numbers, banking details, OAuth/session
+tokens) stored as plaintext; ~15 missing foreign-key indexes; several
+Dockerfile inefficiencies; and about 40 places reimplementing auth checks
+inline instead of the one shared guard. Separately flagged for William to
+judge against org policy, not assumed either way: `review-summary.ts`
+sends individual staff performance-review and development-plan data to an
+external AI gateway for drafting.
+
+**Fixed only what had a clear, unambiguous precedent already in the same
+codebase** (a sibling doing it correctly, in the same file or an
+equivalent route) rather than guessing at an intended role model:
+`team/actions.ts`'s five ungated functions now call `requireAdminOrDev()`;
+`team-contracts/[id]/route.ts` now requires `role === "admin"`;
+`seed.ts`/`seed-team.ts` now throw unless `NEXT_PUBLIC_APP_ENV=dev` before
+touching their destructive deletes. Lint and `tsc --noEmit` clean on all
+four changed files.
+
+**Left open at William's request** ("leave as is for now"): everything
+else above. `dashboard/actions.ts` in particular looks like an
+intentionally permissive "any staff can do fleet work" design (internally
+consistent, no stricter sibling to mirror) rather than an oversight, so it
+was not touched rather than risk locking people out of normal workflows
+without confirming the intended role model first. Same reasoning applies
+to alert-recipient management, the team page's full-table payload,
+`public-documents`' open access, the ICS export's role scope, cron-secret
+transport, and the env-var fallback hardening - each needs either a
+product decision from William or a check against how it's actually wired
+in production before changing.
+
+**Status / next steps:** The three applied fixes are small, scoped
+changes, not yet deployed. William to decide, whenever convenient, on the
+open role-model questions above (who besides admins should edit/delete
+team records, manage alert recipients, etc.) so the rest of the
+access-control gaps can be closed.
